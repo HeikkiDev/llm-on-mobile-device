@@ -9,6 +9,8 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Thin wrapper over the system TextToSpeech that only ever uses voices installed on the phone
@@ -53,10 +55,16 @@ class Speaker(context: Context, private val onReady: () -> Unit) {
         callback?.invoke()
     }
 
-    /** Re-reads the installed voices (the user may have added one in system settings). */
-    fun reloadVoices() {
-        val local = if (ready) runCatching { tts.voices }.getOrNull().orEmpty().filter { !it.isNetworkConnectionRequired } else emptyList()
-        val (missing, installed) = local.partition { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in it.features }
+    /**
+     * Re-reads the installed voices (the user may have added one in system settings). Call from the main thread.
+     * getVoices() is a Binder call that deserializes every voice the engine has; on a busy phone it can take
+     * seconds, which on the main thread is an ANR at launch. So it runs on IO and the lists are swapped on main.
+     */
+    suspend fun reloadVoices() {
+        val (missing, installed) = withContext(Dispatchers.IO) {
+            val local = if (ready) runCatching { tts.voices }.getOrNull().orEmpty().filter { !it.isNetworkConnectionRequired } else emptyList()
+            local.partition { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in it.features }
+        }
         voices = installed
         downloadable = missing
     }

@@ -505,8 +505,15 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissLowVolume() = _state.update { it.copy(lowVolume = false) }
 
-    /** On start, on resume and before each turn: installed voices and volume may have changed. */
+    private var refreshJob: Job? = null
+
+    /** On start, on resume and before each turn: installed voices and volume may have changed. A newer call replaces a running one. */
     fun refreshDevice() {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch { refreshDeviceNow() }
+    }
+
+    private suspend fun refreshDeviceNow() {
         speaker.reloadVoices()
         val voicelessLanguages = (Languages.all + Languages.spanish).filterNot { speaker.hasOfflineVoice(it) }
         val voiceless = voicelessLanguages.map { it.code }.toSet()
