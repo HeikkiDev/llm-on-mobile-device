@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.media.AudioManager
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.ai.edge.litertlm.Backend
@@ -44,10 +45,6 @@ private const val PREFS = "settings"
 private const val PREF_COWORKER = "coworker"
 private const val PREF_RECENTS = "recents"
 
-const val NOT_UNDERSTOOD = "No he entendido, repite más despacio"
-const val NOTHING_HEARD = "No he oído nada"
-const val SPANISH_DETECTED = "Eso parece español. Pídele a tu compañero que diga una frase."
-
 sealed interface ModelStatus {
     data class Missing(val partialBytes: Long) : ModelStatus
     data object NeedsCellularConsent : ModelStatus
@@ -55,7 +52,7 @@ sealed interface ModelStatus {
     data object Verifying : ModelStatus
     data object Loading : ModelStatus
     data object Ready : ModelStatus
-    /** [loadFailed]: the file is present but the engine could not load it. */
+    /** [message] is already in the UI language. [loadFailed]: the file is present but the engine could not load it. */
     data class Error(val message: String, val loadFailed: Boolean = false) : ModelStatus
 }
 
@@ -141,6 +138,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** UI text in the system language (res/values = Spanish, res/values-en = English). */
+    private fun text(@StringRes id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+
     private val _state = MutableStateFlow(
         UiState(
             lowRam = isLowRam(app),
@@ -158,7 +158,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         if (downloadJob?.isActive == true) return
         if (needsNetwork(downloader.partialBytes())) {
             when (networkKind(getApplication())) {
-                NetworkKind.None -> return setStatus(ModelStatus.Error(NO_CONNECTION))
+                NetworkKind.None -> return setStatus(ModelStatus.Error(text(R.string.no_connection)))
                 NetworkKind.Metered -> if (!cellularAccepted) return setStatus(ModelStatus.NeedsCellularConsent)
                 NetworkKind.Unmetered -> Unit
             }
@@ -174,8 +174,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 showMissing()
                 throw e
+            } catch (e: DownloadException) {
+                setStatus(ModelStatus.Error(text(e.text, *e.args)))
             } catch (e: Exception) {
-                setStatus(ModelStatus.Error(e.message ?: "La descarga ha fallado. Vuelve a intentarlo."))
+                setStatus(ModelStatus.Error(text(R.string.download_failed)))
             }
         }
     }
@@ -208,7 +210,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     loadEngine()
                 } catch (e: Exception) {
-                    setStatus(ModelStatus.Error(e.message ?: "No se ha podido cargar el modelo.", loadFailed = true))
+                    setStatus(ModelStatus.Error(e.message ?: text(R.string.model_load_failed), loadFailed = true))
                     return@withLock
                 }
                 setStatus(ModelStatus.Ready)
@@ -292,11 +294,11 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 setActivity(Activity.Idle)
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(activity = Activity.Idle, message = e.message ?: "No se puede usar el micrófono.") }
+                _state.update { it.copy(activity = Activity.Idle, message = text(R.string.mic_unavailable)) }
                 return@launch
             }
             when (recording) {
-                Recording.NoSpeech -> _state.update { it.copy(activity = Activity.Idle, message = NOTHING_HEARD) }
+                Recording.NoSpeech -> _state.update { it.copy(activity = Activity.Idle, message = text(R.string.nothing_heard)) }
                 is Recording.Speech -> if (detecting) detect(recording.wav) else translateAudio(side, recording.wav)
             }
         }
@@ -312,7 +314,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
         when (val language = parseDetectedLanguage(raw, DETECTION_CANDIDATES)) {
             null -> _state.update { it.copy(activity = Activity.Idle, detectSheet = DetectSheet.Failed) }
-            Languages.spanish -> _state.update { it.copy(activity = Activity.Idle, message = SPANISH_DETECTED) }
+            Languages.spanish -> _state.update { it.copy(activity = Activity.Idle, message = text(R.string.spanish_detected)) }
             else -> {
                 setCoworker(language)
                 _state.update { it.copy(detectSheet = null, confirmLanguage = language) }
@@ -382,14 +384,14 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 updateTurn(id) { it.copy(transcript = transcript, translation = translation) }
             }
         } catch (e: CancellationException) {
-            updateTurn(id) { it.copy(done = true, error = NOT_UNDERSTOOD) }
+            updateTurn(id) { it.copy(done = true, error = text(R.string.not_understood)) }
             setActivity(Activity.Idle)
             throw e
         } catch (e: Runaway) {
-            updateTurn(id) { it.copy(done = true, translation = "", error = NOT_UNDERSTOOD) }
+            updateTurn(id) { it.copy(done = true, translation = "", error = text(R.string.not_understood)) }
             return setActivity(Activity.Idle)
         } catch (e: Exception) {
-            updateTurn(id) { it.copy(done = true, error = e.message ?: "No se ha podido traducir.") }
+            updateTurn(id) { it.copy(done = true, error = e.message ?: text(R.string.translation_failed)) }
             return setActivity(Activity.Idle)
         }
         if (stopRequested) {
@@ -407,7 +409,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
         val (transcript, translation) = split(raw, true)
         if (translation.isBlank()) {
-            updateTurn(id) { it.copy(done = true, transcript = transcript, error = NOT_UNDERSTOOD) }
+            updateTurn(id) { it.copy(done = true, transcript = transcript, error = text(R.string.not_understood)) }
             return setActivity(Activity.Idle)
         }
         updateTurn(id) { it.copy(done = true, transcript = transcript, translation = translation) }

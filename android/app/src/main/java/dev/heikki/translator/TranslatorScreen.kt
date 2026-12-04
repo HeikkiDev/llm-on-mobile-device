@@ -81,6 +81,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.booleanResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,9 +102,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 
-const val LOW_RAM_WARNING = "Este modelo está recomendado para móviles con 8 GB de RAM o más."
-const val ABOUT_TEXT = "Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. " +
-    "El audio se procesa en el teléfono y se borra al instante."
+/** A language's name in the UI language (res/values = Spanish, res/values-en = English). */
+@Composable
+private fun Language.uiName(): String = displayName(english = booleanResource(R.bool.english_ui))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,14 +144,15 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
                     if (conversation && coworker != null) {
                         LanguageChip(coworker, voiceless = coworker.code in state.voiceless) { picker = emptyList() }
                     } else {
-                        Text("Traductor Offline")
+                        Text(stringResource(R.string.app_name))
                     }
                 },
                 actions = {
                     if (conversation) {
+                        val detect = stringResource(R.string.detect_language)
                         IconButton(
                             onClick = viewModel::openDetection,
-                            modifier = Modifier.semantics { contentDescription = "Detectar idioma" },
+                            modifier = Modifier.semantics { contentDescription = detect },
                         ) { Text("🎤?", style = MaterialTheme.typography.titleMedium) }
                     }
                 },
@@ -160,7 +163,7 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             when {
                 state.modelStatus == ModelStatus.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Busy("Cargando el modelo…")
+                    Busy(stringResource(R.string.loading_model))
                 }
                 state.modelStatus != ModelStatus.Ready -> DownloadContent(state, viewModel)
                 state.coworker == null -> ChooseLanguage(state, onDetect = viewModel::openDetection, onSearch = { picker = emptyList() })
@@ -196,36 +199,37 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
     if (micDenied) {
         AlertDialog(
             onDismissRequest = { micDenied = false },
-            title = { Text("Falta permiso de micrófono") },
-            text = { Text("Para traducir lo que se dice, la app necesita el micrófono. El audio nunca sale del teléfono.") },
+            title = { Text(stringResource(R.string.mic_permission_title)) },
+            text = { Text(stringResource(R.string.mic_permission_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     micDenied = false
                     context.startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                     )
-                }) { Text("Abrir ajustes") }
+                }) { Text(stringResource(R.string.open_settings)) }
             },
-            dismissButton = { TextButton(onClick = { micDenied = false }) { Text("Cerrar") } },
+            dismissButton = { TextButton(onClick = { micDenied = false }) { Text(stringResource(R.string.close)) } },
         )
     }
 }
 
 @Composable
 private fun LanguageChip(language: Language, voiceless: Boolean, onClick: () -> Unit) {
+    val description = stringResource(R.string.coworker_chip_description, language.uiName())
     InputChip(
         selected = false,
         onClick = onClick,
         label = {
             Text(
-                "Compañero: ${language.nativeName} · ${language.spanishName}" + if (voiceless) " 🔇" else "",
+                stringResource(R.string.coworker_chip, language.nativeName, language.uiName()) + if (voiceless) " 🔇" else "",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium,
             )
         },
         trailingIcon = { Icon(AppIcons.DropDown, contentDescription = null) },
-        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Idioma del compañero: ${language.spanishName}. Cambiar" },
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
     )
 }
 
@@ -237,7 +241,7 @@ private fun ChooseLanguage(state: UiState, onDetect: () -> Unit, onSearch: () ->
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
     ) {
         Text(
-            "¿Qué idioma habla tu compañero?",
+            stringResource(R.string.choose_language_title),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() },
         )
@@ -245,16 +249,16 @@ private fun ChooseLanguage(state: UiState, onDetect: () -> Unit, onSearch: () ->
             onClick = onDetect,
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
-        ) { Text("🎤 Que hable él", style = MaterialTheme.typography.headlineSmall) }
+        ) { Text(stringResource(R.string.let_coworker_speak), style = MaterialTheme.typography.headlineSmall) }
         OutlinedButton(
             onClick = onSearch,
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
-        ) { Text("🔍 Buscar en la lista", style = MaterialTheme.typography.titleLarge) }
+        ) { Text(stringResource(R.string.search_list_icon), style = MaterialTheme.typography.titleLarge) }
         if (state.lowRam) {
-            Text(LOW_RAM_WARNING, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.low_ram_warning), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
-        Text(ABOUT_TEXT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.about), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -285,31 +289,31 @@ private fun ConversationContent(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${detected.nativeName} · ${detected.spanishName}", style = MaterialTheme.typography.headlineSmall)
-                    Text("¿Correcto?", style = MaterialTheme.typography.titleMedium)
+                    Text("${detected.nativeName} · ${detected.uiName()}", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.correct_question), style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = viewModel::confirmDetected, modifier = Modifier.heightIn(min = 56.dp)) { Text("Sí") }
+                        Button(onClick = viewModel::confirmDetected, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.yes)) }
                         OutlinedButton(
                             onClick = {
                                 viewModel.confirmDetected()
                                 onChange(Languages.related(detected))
                             },
                             modifier = Modifier.heightIn(min = 56.dp),
-                        ) { Text("Cambiar") }
+                        ) { Text(stringResource(R.string.change)) }
                     }
                 }
             }
         }
         if (Languages.spanish.code in state.voiceless) {
-            Notice("Falta la voz española en el teléfono.", "Instalar") { context.installVoices(state.voiceEngine) }
+            Notice(stringResource(R.string.spanish_voice_missing), stringResource(R.string.install)) { context.installVoices(state.voiceEngine) }
         }
         state.coworker?.takeIf { it.code in state.installableVoices }?.let { coworker ->
-            Notice("Falta la voz de ${coworker.spanishName} en el teléfono.", "Instalar") {
+            Notice(stringResource(R.string.voice_missing, coworker.uiName()), stringResource(R.string.install)) {
                 context.installVoices(state.voiceEngine)
             }
         }
         if (state.lowVolume) {
-            Notice("Sube el volumen 🔊", "Vale", viewModel::dismissLowVolume)
+            Notice(stringResource(R.string.raise_volume), stringResource(R.string.ok), viewModel::dismissLowVolume)
         }
         LazyColumn(
             state = list,
@@ -320,7 +324,7 @@ private fun ConversationContent(
             if (state.turns.isEmpty()) {
                 item {
                     Text(
-                        "Toca un botón y habla. La traducción se dice en voz alta.",
+                        stringResource(R.string.conversation_empty),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -349,11 +353,11 @@ private fun ConversationContent(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MicButton(
-                        side = Side.Me, label = "HABLO YO", state = state,
+                        side = Side.Me, label = stringResource(R.string.i_speak), state = state,
                         modifier = Modifier.weight(1f), onClick = { mic(Side.Me, false) },
                     )
                     MicButton(
-                        side = Side.Coworker, label = "HABLA ÉL", state = state,
+                        side = Side.Coworker, label = stringResource(R.string.coworker_speaks), state = state,
                         modifier = Modifier.weight(1f), onClick = { mic(Side.Coworker, false) },
                     )
                 }
@@ -361,7 +365,7 @@ private fun ConversationContent(
                     val idle = state.activity is Activity.Idle || state.activity is Activity.Speaking
                     TextButton(onClick = { writing = true }, enabled = idle, modifier = Modifier.heightIn(min = 56.dp)) {
                         Icon(AppIcons.Keyboard, contentDescription = null)
-                        Text("  Escribir", style = MaterialTheme.typography.titleMedium)
+                        Text("  " + stringResource(R.string.write), style = MaterialTheme.typography.titleMedium)
                     }
                     TextButton(
                         onClick = { confirmNew = true },
@@ -369,7 +373,7 @@ private fun ConversationContent(
                         modifier = Modifier.heightIn(min = 56.dp),
                     ) {
                         Icon(AppIcons.Delete, contentDescription = null)
-                        Text("  Nueva", style = MaterialTheme.typography.titleMedium)
+                        Text("  " + stringResource(R.string.new_conversation), style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
@@ -389,15 +393,15 @@ private fun ConversationContent(
     if (confirmNew) {
         AlertDialog(
             onDismissRequest = { confirmNew = false },
-            title = { Text("¿Empezar una conversación nueva?") },
-            text = { Text("Se borra lo que hay en la pantalla.") },
+            title = { Text(stringResource(R.string.new_conversation_title)) },
+            text = { Text(stringResource(R.string.new_conversation_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.newConversation()
                     confirmNew = false
-                }) { Text("Nueva") }
+                }) { Text(stringResource(R.string.new_conversation)) }
             },
-            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     shown?.let { text -> ShowFullScreen(text) { shown = null } }
@@ -442,10 +446,11 @@ private fun MicButton(side: Side, label: String, state: UiState, modifier: Modif
         contentColor = MaterialTheme.colorScheme.onTertiary,
     )
     val (title, subtitle) = when {
-        listening -> "Escuchando…" to
-            if ((activity as Activity.Listening).elapsedMs >= WARN_RECORDING_MS) "Termina la frase…" else "toca para terminar"
-        translating -> "Traduciendo…" to "toca para parar"
-        speaking -> "Hablando…" to "toca para parar"
+        listening -> stringResource(R.string.listening) to stringResource(
+            if ((activity as Activity.Listening).elapsedMs >= WARN_RECORDING_MS) R.string.finish_sentence else R.string.tap_to_finish
+        )
+        translating -> stringResource(R.string.translating) to stringResource(R.string.tap_to_stop)
+        speaking -> stringResource(R.string.speaking) to stringResource(R.string.tap_to_stop)
         else -> label to null
     }
     Button(
@@ -511,6 +516,7 @@ private fun Bubble(
     onRetry: () -> Unit,
 ) {
     val mine = turn.side == Side.Me
+    val translatingLabel = stringResource(R.string.translating_description)
     Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Card(
             modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(0.88f),
@@ -521,7 +527,7 @@ private fun Bubble(
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    (if (mine) "Yo" else "Compañero") + (if (turn.typed) " ⌨" else ""),
+                    stringResource(if (mine) R.string.me else R.string.coworker) + (if (turn.typed) " ⌨" else ""),
                     style = MaterialTheme.typography.labelLarge,
                 )
                 if (turn.translation.isNotEmpty()) {
@@ -531,7 +537,7 @@ private fun Bubble(
                         // Announce once when finished, not per streamed token.
                         modifier = Modifier.semantics {
                             liveRegion = LiveRegionMode.Polite
-                            contentDescription = if (turn.done) turn.translation else "Traduciendo"
+                            contentDescription = if (turn.done) turn.translation else translatingLabel
                         },
                     )
                 }
@@ -539,18 +545,18 @@ private fun Bubble(
                     Text(turn.transcript, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (!turn.done && turn.translation.isEmpty()) {
-                    LoadingIndicator(Modifier.size(40.dp).semantics { contentDescription = "Traduciendo" })
+                    LoadingIndicator(Modifier.size(40.dp).semantics { contentDescription = translatingLabel })
                 }
                 turn.error?.let { error ->
                     Text(error, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
-                    FilledTonalButton(onClick = onRetry, enabled = canAct, modifier = Modifier.heightIn(min = 56.dp)) { Text("Reintentar") }
+                    FilledTonalButton(onClick = onRetry, enabled = canAct, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.retry)) }
                 }
                 if (turn.done && turn.error == null && turn.translation.isNotEmpty()) {
                     if (voiceless) {
-                        Text("Enséñale la pantalla 👀", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.show_screen), style = MaterialTheme.typography.titleMedium)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = onShow, modifier = Modifier.heightIn(min = 48.dp)) { Text("Mostrar") }
+                        TextButton(onClick = onShow, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.show)) }
                         if (!voiceless) {
                             IconButton(
                                 onClick = if (speaking) onStopSpeaking else onRepeat,
@@ -559,7 +565,7 @@ private fun Bubble(
                             ) {
                                 Icon(
                                     if (speaking) AppIcons.Stop else AppIcons.VolumeUp,
-                                    contentDescription = if (speaking) "Parar la voz" else "Repetir en voz alta",
+                                    contentDescription = stringResource(if (speaking) R.string.stop_voice else R.string.repeat_aloud),
                                 )
                             }
                         }
@@ -575,7 +581,7 @@ private fun Bubble(
 private fun ShowFullScreen(text: String, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
-            Modifier.fillMaxSize().background(Color.Black).clickable(onClickLabel = "Cerrar", onClick = onClose).padding(24.dp),
+            Modifier.fillMaxSize().background(Color.Black).clickable(onClickLabel = stringResource(R.string.close), onClick = onClose).padding(24.dp),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
@@ -595,12 +601,16 @@ private fun WritingSheet(coworker: Language, onTranslate: (String) -> Unit, onDi
     val tooLong = text.length > MAX_INPUT_CHARS
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Escribir", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.write), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("En español o en ${coworker.spanishName.lowercase()}") },
+                label = {
+                    val name = coworker.uiName()
+                    // Spanish writes language names in lower case ("en urdu"); English capitalises them.
+                    Text(stringResource(R.string.write_field_label, if (booleanResource(R.bool.english_ui)) name else name.lowercase()))
+                },
                 minLines = 3,
                 isError = tooLong,
                 shape = MaterialTheme.shapes.large,
@@ -611,7 +621,7 @@ private fun WritingSheet(coworker: Language, onTranslate: (String) -> Unit, onDi
                 enabled = text.isNotBlank() && !tooLong,
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) { Text("Traducir", style = MaterialTheme.typography.titleLarge) }
+            ) { Text(stringResource(R.string.translate), style = MaterialTheme.typography.titleLarge) }
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -635,19 +645,19 @@ private fun DetectionSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when {
-                activity == Activity.Detecting -> Busy("Detectando idioma…")
+                activity == Activity.Detecting -> Busy(stringResource(R.string.detecting_language))
                 sheet == DetectSheet.Failed -> {
-                    Text("No lo he reconocido", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.not_recognized), style = MaterialTheme.typography.headlineSmall)
                     Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                        Text("Probar otra vez", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.try_again), style = MaterialTheme.typography.titleLarge)
                     }
                     OutlinedButton(onClick = onSearch, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
-                        Text("🔍 Buscar en la lista", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.search_list_icon), style = MaterialTheme.typography.titleLarge)
                     }
                 }
                 else -> {
                     Text(
-                        "Pídele que diga una frase en su idioma",
+                        stringResource(R.string.ask_for_sentence),
                         style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center,
                     )
@@ -662,15 +672,15 @@ private fun DetectionSheet(
                     ) {
                         Icon(
                             if (listening != null) AppIcons.Stop else AppIcons.Mic,
-                            contentDescription = if (listening != null) "Terminar" else "Escuchar",
+                            contentDescription = stringResource(if (listening != null) R.string.finish else R.string.listen),
                             modifier = Modifier.size(64.dp),
                         )
                     }
                     if (listening != null) {
-                        Text("Escuchando… toca para terminar", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.listening_tap_to_finish), style = MaterialTheme.typography.titleMedium)
                         LinearProgressIndicator(progress = { listening.level }, modifier = Modifier.fillMaxWidth(0.6f).height(6.dp))
                     }
-                    TextButton(onClick = onSearch, modifier = Modifier.heightIn(min = 48.dp)) { Text("Buscar en la lista") }
+                    TextButton(onClick = onSearch, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.search_list)) }
                 }
             }
         }
@@ -682,10 +692,11 @@ private fun DetectionSheet(
 private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (Language) -> Unit, onDismiss: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
-    val results = remember(query) { Languages.search(query) }
+    val english = booleanResource(R.bool.english_ui)
+    val results = remember(query, english) { Languages.search(query, english) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
-            "Idioma del compañero",
+            stringResource(R.string.coworker_language),
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
         )
@@ -693,7 +704,7 @@ private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (La
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            placeholder = { Text("Buscar idioma") },
+            placeholder = { Text(stringResource(R.string.search_language)) },
             leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
             singleLine = true,
             shape = MaterialTheme.shapes.extraLarge,
@@ -708,22 +719,22 @@ private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (La
             )
             if (query.isBlank()) {
                 if (related.isNotEmpty()) {
-                    item { Section("Parecidos") }
+                    item { Section(stringResource(R.string.section_related)) }
                     items(related, key = { "rel-" + it.code }) { Row(it) }
                 }
                 if (state.recents.isNotEmpty()) {
-                    item { Section("Recientes") }
+                    item { Section(stringResource(R.string.section_recent)) }
                     items(state.recents, key = { "rec-" + it.code }) { Row(it) }
                 }
-                item { Section("Todos") }
+                item { Section(stringResource(R.string.section_all)) }
             }
             items(results, key = { it.code }) { Row(it) }
             if (results.isEmpty()) {
-                item { Text("No hay ningún idioma con ese nombre", Modifier.padding(24.dp)) }
+                item { Text(stringResource(R.string.no_language_found), Modifier.padding(24.dp)) }
             }
             item {
                 TextButton(onClick = { context.installVoices(state.voiceEngine) }, modifier = Modifier.padding(16.dp).heightIn(min = 48.dp)) {
-                    Text("🔇 = sin voz en este teléfono. Instalar voces")
+                    Text(stringResource(R.string.install_voices_hint))
                 }
             }
         }
@@ -742,16 +753,18 @@ private fun Section(title: String) {
 
 @Composable
 private fun LanguageRow(language: Language, selected: Boolean, voiceless: Boolean, onSelect: (Language) -> Unit) {
+    val name = language.uiName()
+    val description = name + if (voiceless) stringResource(R.string.no_voice_suffix) else ""
     ListItem(
         headlineContent = { Text(language.nativeName, style = MaterialTheme.typography.titleLarge) },
-        supportingContent = { Text(language.spanishName + if (voiceless) "  🔇" else "") },
+        supportingContent = { Text(name + if (voiceless) "  🔇" else "") },
         trailingContent = if (selected) {
             { Icon(AppIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
         } else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier
             .selectable(selected = selected, role = Role.RadioButton) { onSelect(language) }
-            .semantics { contentDescription = language.spanishName + if (voiceless) ", sin voz" else "" },
+            .semantics { contentDescription = description },
     )
 }
 
@@ -776,10 +789,9 @@ private fun DownloadContent(state: UiState, viewModel: TranslatorViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Descarga el modelo de idiomas", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.download_title), style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Para traducir sin internet, la app necesita descargar un modelo de idiomas una sola vez " +
-                "(${formatGb(MODEL_SIZE_BYTES)}). Después funciona sin conexión.",
+            stringResource(R.string.download_text, formatGb(MODEL_SIZE_BYTES)),
             style = MaterialTheme.typography.bodyLarge,
         )
         val downloaded = when (status) {
@@ -789,22 +801,21 @@ private fun DownloadContent(state: UiState, viewModel: TranslatorViewModel) {
             else -> 0L
         }
         Text(
-            "Mejor con wifi. Espacio libre necesario: unos ${formatGb(requiredFreeBytes(downloaded))}. " +
-                "Se descarga de Hugging Face.",
+            stringResource(R.string.download_hint, formatGb(requiredFreeBytes(downloaded))),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (state.lowRam) {
-            Text(LOW_RAM_WARNING, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.low_ram_warning), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
 
         when (status) {
             is ModelStatus.Missing, ModelStatus.NeedsCellularConsent -> {
                 val partial = (status as? ModelStatus.Missing)?.partialBytes ?: 0L
                 val label = if (partial > 0) {
-                    "Continuar (${formatGb(partial)} de ${formatGb(MODEL_SIZE_BYTES)})"
+                    stringResource(R.string.resume_download, formatGb(partial), formatGb(MODEL_SIZE_BYTES))
                 } else {
-                    "Descargar"
+                    stringResource(R.string.download)
                 }
                 Button(onClick = viewModel::download, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text(label) }
             }
@@ -813,33 +824,33 @@ private fun DownloadContent(state: UiState, viewModel: TranslatorViewModel) {
                     progress = { status.bytes.toFloat() / status.total },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Text("${formatGb(status.bytes)} de ${formatGb(status.total)}")
-                Text("Deja la app abierta hasta que termine la descarga.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = viewModel::cancelDownload, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text("Cancelar") }
+                Text(stringResource(R.string.download_progress, formatGb(status.bytes), formatGb(status.total)))
+                Text(stringResource(R.string.keep_app_open), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = viewModel::cancelDownload, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
             }
-            ModelStatus.Verifying -> Busy("Comprobando la descarga…")
+            ModelStatus.Verifying -> Busy(stringResource(R.string.verifying_download))
             is ModelStatus.Error -> {
                 Text(status.message, color = MaterialTheme.colorScheme.error)
                 if (status.loadFailed) {
                     Button(onClick = viewModel::deleteModelAndDownloadAgain, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
-                        Text("Borrar y descargar de nuevo")
+                        Text(stringResource(R.string.delete_and_download))
                     }
                 } else {
-                    Button(onClick = viewModel::download, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text("Reintentar") }
+                    Button(onClick = viewModel::download, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) }
                 }
             }
             ModelStatus.Loading, ModelStatus.Ready -> Unit
         }
-        Text(ABOUT_TEXT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.about), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     if (status == ModelStatus.NeedsCellularConsent) {
         AlertDialog(
             onDismissRequest = viewModel::waitForWifi,
-            title = { Text("¿Usar datos móviles?") },
-            text = { Text("Son ${formatGb(MODEL_SIZE_BYTES)} de descarga. ¿Usar datos móviles?") },
-            confirmButton = { TextButton(onClick = viewModel::acceptCellular) { Text("Descargar igualmente") } },
-            dismissButton = { TextButton(onClick = viewModel::waitForWifi) { Text("Esperar al wifi") } },
+            title = { Text(stringResource(R.string.cellular_title)) },
+            text = { Text(stringResource(R.string.cellular_text, formatGb(MODEL_SIZE_BYTES))) },
+            confirmButton = { TextButton(onClick = viewModel::acceptCellular) { Text(stringResource(R.string.download_anyway)) } },
+            dismissButton = { TextButton(onClick = viewModel::waitForWifi) { Text(stringResource(R.string.wait_for_wifi)) } },
         )
     }
 }

@@ -42,7 +42,7 @@ Everything runs **on-device** with **Gemma 4 E2B** through **LiteRT-LM** (Google
 - **Automatic language detection** of the coworker's language from one spoken sentence, plus manual **search in a list**.
 - **Remember the coworker's language** across launches and auto-select it (plus a short "recent languages" list).
 - **Conversation view**: the current session's turns as bubbles (in memory only).
-- **Spanish-only UI** (strings in Spanish; no localization machinery).
+- **UI in Spanish (default) + English, from the system language** (issue #18). English system language → English UI; any other → Spanish. No in-app language picker. Only on-screen text is localized (labels, buttons, messages, dialogs, accessibility labels, microphone permission text, language names in the picker, app name: "Offline Translator" in English); the translation direction (Spanish ⇄ coworker), the prompts (§6) and the voices stay the same. Android: `res/values/strings.xml` (Spanish) + `res/values-en/strings.xml`, `localeConfig` for the system per-app language setting. iOS: `Localizable.xcstrings` + `InfoPlist.xcstrings`, source language `es`, English translation.
 - **Network rule:** the *only* network access in the whole app is the one-time model download (§2.1), from the pinned Hugging Face URL. Recognition, translation and speech are 100 % local and must work in airplane mode once the model is installed. No analytics, telemetry, update checks, crash reporting, fonts/images from the web, cloud speech or any other network call. Once a valid model is present, the app makes **zero** network requests.
 
 ### 1.3 Non-goals
@@ -142,7 +142,9 @@ Download rules (both platforms):
 ├── android/                   # one Gradle project, ONE module
 │   └── app/src/main/
 │       ├── AndroidManifest.xml
-│       ├── res/values/strings.xml       # Spanish strings; app_name = "Traductor Offline"
+│       ├── res/values/strings.xml       # Spanish strings (default); app_name = "Traductor Offline"
+│       ├── res/values-en/strings.xml    # English strings (system language English); app_name = "Offline Translator"
+│       ├── res/xml/locales_config.xml   # es, en
 │       └── java/dev/heikki/translator/
 │           ├── MainActivity.kt          # setContent { TranslatorTheme { TranslatorScreen() } }
 │           ├── Theme.kt                 # MaterialExpressiveTheme setup
@@ -161,6 +163,8 @@ Download rules (both platforms):
         ├── TranslatorModel.swift        # @Observable: the ONLY state holder
         ├── ModelDownloader.swift        # the ONLY network code: URLSession download + verify
         ├── ContentView.swift            # all SwiftUI UI
+        ├── Localizable.xcstrings        # UI strings: Spanish source, English translation
+        ├── InfoPlist.xcstrings          # English NSMicrophoneUsageDescription
         ├── Languages.swift
         ├── Prompt.swift
         ├── AudioRecorder.swift
@@ -173,10 +177,10 @@ Download rules (both platforms):
 |---|---|
 | Android `applicationId` / code package | `dev.heikki.translator` |
 | iOS bundle ID | `dev.heikki.translator` (placeholder; set your own team and ID to run on a device) |
-| App name (launcher / home screen) | **"Traductor Offline"** |
+| App name (launcher / home screen) | **"Traductor Offline"** (English UI: "Offline Translator") |
 | Xcode target / scheme | `Translator` |
 
-iOS Info.plist: `NSMicrophoneUsageDescription` (Spanish), `CFBundleDisplayName = Traductor Offline`, development region `es`.
+iOS Info.plist: `NSMicrophoneUsageDescription` (Spanish; English in `InfoPlist.xcstrings`), `CFBundleDisplayName = Traductor Offline` ("Offline Translator" in `InfoPlist.xcstrings`), development region `es`, known regions `es`, `en`.
 
 ## 3.1 CI: two GitHub Actions workflows (build + tests only)
 
@@ -447,7 +451,7 @@ Theming: Android `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive
 - **Errors** in plain Spanish inside the bubble with a "Reintentar" button (re-runs the last audio, kept in memory until the next turn): "No he entendido, repite más despacio", "No he oído nada", "Falta permiso de micrófono".
 - Screen kept on while the conversation screen is visible.
 - Supports any orientation and display shape; controls reflow from the available width and height when the display resizes (when wider than tall, the mic buttons get more compact so the conversation keeps room).
-- Accessibility: minimum 64 dp touch targets on primary actions (gloves), Dynamic Type / font scaling, TalkBack/VoiceOver labels in Spanish, live region announcement when a translation completes (once, not per token), content descriptions for 🔊/🎤 buttons, high contrast in sunlight (glass only on controls).
+- Accessibility: minimum 64 dp touch targets on primary actions (gloves), Dynamic Type / font scaling, TalkBack/VoiceOver labels in the UI language, live region announcement when a translation completes (once, not per token), content descriptions for 🔊/🎤 buttons, high contrast in sunlight (glass only on controls).
 
 ### 8.3 Language detection flow
 Triggered from the "Choose language" state or the 🎤? button next to the language chip.
@@ -550,7 +554,7 @@ Unit tests (JVM / XCTest, no model):
 - Download: the `Range`/response-code decision (`206` append, `200` restart, other → error) and size validation, as small pure functions.
 - Network scope (§10): permissions are exactly the three above; forbidden symbols absent.
 
-Instrumented (Android, no model, local only): launches in the download state with Spanish strings; with a dummy file of the wrong size in `filesDir` it still shows the download state; permission set check.
+Instrumented (Android, no model, local only): launches in the download state (strings read from resources, so it passes in Spanish or English); with a dummy file of the wrong size in `filesDir` it still shows the download state; permission set check.
 
 Manual on device / emulator / simulator with the model (document results in the PR; `scripts/ui-check.py` automates part of it):
 - First-run download on Wi-Fi completes: progress shown, size (+ SHA-256) verified, app appears. Interrupted download resumes from the same byte count (not 0), including after killing the app. Cellular warning on mobile data only; low free space blocks the download with a clear message. Relaunch with the model present skips the download screen instantly.

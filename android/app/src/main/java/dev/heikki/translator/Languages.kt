@@ -7,6 +7,7 @@ import java.util.Locale
  * [englishName] is what the prompts use. [scriptHint] is appended to prompts when the language has
  * more than one common script. [voiceLocale] is requested from the system TTS engine; null = no voice.
  * [fallbackVoice] is the code of a language whose voice reads this one's text when it has no voice of its own.
+ * [spanishName] / [englishLabel] are shown in the Spanish / English UI; [englishLabel] defaults to [englishName].
  */
 data class Language(
     val code: String,
@@ -16,7 +17,12 @@ data class Language(
     val voiceLocale: String?,
     val scriptHint: String? = null,
     val fallbackVoice: String? = null,
-)
+    private val englishUiName: String? = null,
+) {
+    val englishLabel: String get() = englishUiName ?: englishName
+
+    fun displayName(english: Boolean): String = if (english) englishLabel else spanishName
+}
 
 object Languages {
     /** The user's language. Fixed; not in the coworker list. */
@@ -28,14 +34,15 @@ object Languages {
             "Write Punjabi in Shahmukhi (Perso-Arabic) script, as used in Pakistan.",
             // No pa-PK voice exists; the Urdu voice reads Shahmukhi (same script), Punjabi words with an
             // Urdu accent. Google's pa-IN voice can't: it reads Gurmukhi only (emulator check 2026-11-20).
-            fallbackVoice = "ur"),
-        Language("pa", "Panyabí (India)", "Punjabi", "ਪੰਜਾਬੀ", "pa-IN", "Write Punjabi in Gurmukhi script."),
+            fallbackVoice = "ur", englishUiName = "Punjabi (Pakistan)"),
+        Language("pa", "Panyabí (India)", "Punjabi", "ਪੰਜਾਬੀ", "pa-IN", "Write Punjabi in Gurmukhi script.",
+            englishUiName = "Punjabi (India)"),
         Language("ps", "Pastún", "Pashto", "پښتو", "ps-AF"),
         Language("sd", "Sindi", "Sindhi", "سنڌي", "sd-PK", "Write Sindhi in Arabic script."),
         Language("hi", "Hindi", "Hindi", "हिन्दी", "hi-IN"),
         Language("bn", "Bengalí", "Bengali", "বাংলা", "bn-BD"),
         Language("ne", "Nepalí", "Nepali", "नेपाली", "ne-NP"),
-        Language("fa", "Persa / Dari", "Persian", "فارسی", "fa-IR"),
+        Language("fa", "Persa / Dari", "Persian", "فارسی", "fa-IR", englishUiName = "Persian / Dari"),
         Language("ar", "Árabe", "Arabic", "العربية", "ar-SA", "Use Modern Standard Arabic."),
         Language("ary", "Árabe marroquí (dariya)", "Moroccan Arabic (Darija)", "الدارجة", "ar-MA"),
         Language("wo", "Wolof", "Wolof", "Wolof", null),
@@ -64,7 +71,7 @@ object Languages {
         Language("vi", "Vietnamita", "Vietnamese", "Tiếng Việt", "vi-VN"),
         Language("th", "Tailandés", "Thai", "ไทย", "th-TH"),
         Language("id", "Indonesio", "Indonesian", "Bahasa Indonesia", "id-ID"),
-        Language("tl", "Filipino (tagalo)", "Filipino", "Filipino", "fil-PH"),
+        Language("tl", "Filipino (tagalo)", "Filipino", "Filipino", "fil-PH", englishUiName = "Filipino (Tagalog)"),
     )
 
     fun byCode(code: String?): Language? = all.firstOrNull { it.code == code }
@@ -72,12 +79,19 @@ object Languages {
     /** Alphabetical by Spanish name, accent-insensitive. */
     val alphabetical: List<Language> = all.sortedBy { fold(it.spanishName) }
 
-    /** Case- and accent-insensitive match on Spanish, English or native name, or exact code. */
-    fun search(query: String): List<Language> {
+    /** Alphabetical by English UI name, for the English UI. */
+    val alphabeticalEnglish: List<Language> = all.sortedBy { fold(it.englishLabel) }
+
+    /**
+     * Case- and accent-insensitive match on Spanish, English or native name, or exact code;
+     * sorted by the name the UI shows ([english] = English UI).
+     */
+    fun search(query: String, english: Boolean = false): List<Language> {
         val q = fold(query.trim())
-        if (q.isEmpty()) return alphabetical
-        return alphabetical.filter { l ->
-            fold(l.spanishName).contains(q) || fold(l.englishName).contains(q) ||
+        val sorted = if (english) alphabeticalEnglish else alphabetical
+        if (q.isEmpty()) return sorted
+        return sorted.filter { l ->
+            fold(l.spanishName).contains(q) || fold(l.englishLabel).contains(q) ||
                 fold(l.nativeName).contains(q) || l.code.lowercase(Locale.ROOT) == q
         }
     }
