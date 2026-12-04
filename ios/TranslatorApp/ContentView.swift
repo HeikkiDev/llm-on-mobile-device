@@ -1,8 +1,10 @@
 import SwiftUI
 import UIKit
 
-let aboutText = "Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono y se borra al instante."
-private let installVoicesHint = "Las voces se instalan en Ajustes › Accesibilidad › Contenido leído › Voces."
+// UI text: Spanish is the source language; Localizable.xcstrings holds the English translation.
+// Text("literal") is looked up automatically; text kept in a String uses String(localized:).
+let aboutText = String(localized: "Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono y se borra al instante.")
+private let installVoicesHint = String(localized: "Las voces se instalan en Ajustes › Accesibilidad › Contenido leído › Voces.")
 
 struct ContentView: View {
     @Environment(TranslatorModel.self) private var model
@@ -87,8 +89,8 @@ private struct DownloadView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Descarga el modelo de idiomas").font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text("Para traducir sin internet, la app necesita descargar un modelo de idiomas una sola vez (\(formatGB(Model.sizeBytes))). Después funciona sin conexión.")
-                Text("Mejor con wifi. Espacio libre necesario: unos \(formatGB(requiredFreeBytes(downloaded: downloaded))). Se descarga de Hugging Face.")
+                Text(String(localized: "Para traducir sin internet, la app necesita descargar un modelo de idiomas una sola vez (\(formatGB(Model.sizeBytes))). Después funciona sin conexión."))
+                Text(String(localized: "Mejor con wifi. Espacio libre necesario: unos \(formatGB(requiredFreeBytes(downloaded: downloaded))). Se descarga de Hugging Face."))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 if model.lowRam {
@@ -105,7 +107,7 @@ private struct DownloadView: View {
             Button("Descargar igualmente") { model.acceptCellular() }
             Button("Esperar al wifi", role: .cancel) { model.waitForWifi() }
         } message: {
-            Text("Son \(formatGB(Model.sizeBytes)) de descarga. ¿Usar datos móviles?")
+            Text(String(localized: "Son \(formatGB(Model.sizeBytes)) de descarga. ¿Usar datos móviles?"))
         }
     }
 
@@ -113,7 +115,7 @@ private struct DownloadView: View {
         switch model.status {
         case .downloading(let bytes):
             ProgressView(value: Double(bytes), total: Double(Model.sizeBytes)) {
-                Text("\(formatGB(bytes)) de \(formatGB(Model.sizeBytes))")
+                Text(String(localized: "\(formatGB(bytes)) de \(formatGB(Model.sizeBytes))"))
             }
             Text("Deja la app abierta hasta que termine la descarga.").font(.footnote)
             Button("Cancelar") { model.cancelDownload() }
@@ -124,12 +126,12 @@ private struct DownloadView: View {
         case .error(let message, let loadFailed):
             Text(message).foregroundStyle(.red)
             if loadFailed {
-                primaryButton("Borrar y descargar de nuevo") { model.deleteModelAndDownloadAgain() }
+                primaryButton(String(localized: "Borrar y descargar de nuevo")) { model.deleteModelAndDownloadAgain() }
             } else {
-                primaryButton("Reintentar") { model.download() }
+                primaryButton(String(localized: "Reintentar")) { model.download() }
             }
         case .missing(let partial):
-            primaryButton(partial == 0 ? "Descargar" : "Continuar (\(formatGB(partial)) de \(formatGB(Model.sizeBytes)))") {
+            primaryButton(partial == 0 ? String(localized: "Descargar") : String(localized: "Continuar (\(formatGB(partial)) de \(formatGB(Model.sizeBytes)))")) {
                 model.download()
             }
         default:
@@ -202,10 +204,10 @@ private struct ConversationView: View {
                             ConfirmBanner(language: detected, onChange: { onChangeLanguage(Languages.related(detected)) })
                         }
                         if model.voiceless.contains(Languages.spanish.code) {
-                            Notice(text: "Falta la voz española en el teléfono. \(installVoicesHint)")
+                            Notice(text: String(localized: "Falta la voz española en el teléfono.") + " " + installVoicesHint)
                         }
                         if model.lowVolumeNotice {
-                            Notice(text: "Sube el volumen 🔊", action: "Vale") { model.dismissLowVolume() }
+                            Notice(text: String(localized: "Sube el volumen 🔊"), action: String(localized: "Vale")) { model.dismissLowVolume() }
                         }
                         if model.turns.isEmpty {
                             Text("Toca un botón y habla. La traducción se dice en voz alta.")
@@ -258,7 +260,7 @@ private struct ConversationView: View {
             HStack(spacing: 12) {
                 Button { onChangeLanguage([]) } label: {
                     HStack {
-                        Text("Compañero: \(coworker.nativeName) · \(coworker.spanishName)"
+                        Text(String(localized: "Compañero: \(coworker.nativeName) · \(coworker.uiName)")
                              + (model.voiceless.contains(coworker.code) ? " 🔇" : ""))
                             .lineLimit(1)
                         Image(systemName: "chevron.down")
@@ -267,7 +269,7 @@ private struct ConversationView: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .buttonStyle(.glass)
-                .accessibilityLabel("Idioma del compañero: \(coworker.spanishName). Cambiar")
+                .accessibilityLabel(String(localized: "Idioma del compañero: \(coworker.uiName). Cambiar"))
                 Button { model.openDetection() } label: {
                     Text("🎤?").font(.headline).frame(minWidth: 44, minHeight: 44)
                 }
@@ -284,8 +286,8 @@ private struct ConversationView: View {
         return GlassEffectContainer {
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
-                    MicButton(side: .me, label: "HABLO YO", wideLayout: wideLayout)
-                    MicButton(side: .coworker, label: "HABLA ÉL", wideLayout: wideLayout)
+                    MicButton(side: .me, label: String(localized: "HABLO YO"), wideLayout: wideLayout)
+                    MicButton(side: .coworker, label: String(localized: "HABLA ÉL"), wideLayout: wideLayout)
                 }
                 HStack {
                     Button { writing = true } label: {
@@ -339,9 +341,12 @@ private struct MicButton: View {
             speaking = model.turns.first { $0.id == turnId }?.side == side
         }
         let (title, subtitle): (String, String?) =
-            if listening { ("Escuchando…", elapsedMs >= warnRecordingMs ? "Termina la frase…" : "toca para terminar") }
-            else if translating { ("Traduciendo…", "toca para parar") }
-            else if speaking { ("Hablando…", "toca para parar") }
+            if listening {
+                (String(localized: "Escuchando…"),
+                 elapsedMs >= warnRecordingMs ? String(localized: "Termina la frase…") : String(localized: "toca para terminar"))
+            }
+            else if translating { (String(localized: "Traduciendo…"), String(localized: "toca para parar")) }
+            else if speaking { (String(localized: "Hablando…"), String(localized: "toca para parar")) }
             else { (label, nil) }
         let pulse = model.hint == side && activity == .idle
         return Button { model.onMic(side) } label: {
@@ -418,14 +423,14 @@ private struct Bubble: View {
         HStack {
             if mine { Spacer(minLength: 40) }
             VStack(alignment: .leading, spacing: 6) {
-                Text((mine ? "Yo" : "Compañero") + (turn.typed ? " ⌨" : ""))
+                Text((mine ? String(localized: "Yo") : String(localized: "Compañero")) + (turn.typed ? " ⌨" : ""))
                     .font(.subheadline.weight(.semibold))
                     .accessibilityHidden(true)
                 if !turn.translation.isEmpty {
                     Text(turn.translation)
                         .font(newest || voiceless ? .title.weight(.semibold) : .title3)
                         .textSelection(.enabled)
-                        .accessibilityLabel(turn.done ? turn.translation : "Traduciendo")
+                        .accessibilityLabel(turn.done ? turn.translation : String(localized: "Traduciendo"))
                 }
                 if !turn.transcript.isEmpty {
                     Text(turn.transcript).font(.body).foregroundStyle(.secondary)
@@ -453,7 +458,7 @@ private struct Bubble: View {
                             Button {
                                 if speaking { model.stopSpeaking() } else { model.repeatTurn(turn.id) }
                             } label: {
-                                Label(speaking ? "Parar la voz" : "Repetir en voz alta",
+                                Label(speaking ? String(localized: "Parar la voz") : String(localized: "Repetir en voz alta"),
                                       systemImage: speaking ? "stop.fill" : "speaker.wave.2.fill")
                                     .labelStyle(.iconOnly)
                                     .font(.title2)
@@ -481,7 +486,7 @@ private struct ConfirmBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(language.nativeName) · \(language.spanishName)").font(.title2.bold())
+            Text(verbatim: "\(language.nativeName) · \(language.uiName)").font(.title2.bold())
             Text("¿Correcto?").font(.headline)
             HStack(spacing: 12) {
                 Button("Sí") { model.confirmDetected() }
@@ -572,6 +577,9 @@ private struct WritingSheet: View {
 
     var body: some View {
         let tooLong = text.count > maxInputChars
+        // Spanish writes language names in lower case ("en urdu"); English capitalises them.
+        let name = Languages.englishUI ? coworker.uiName : coworker.uiName.lowercased()
+        let title = String(localized: "En español o en \(name)")
         NavigationStack {
             VStack(alignment: .trailing, spacing: 12) {
                 TextEditor(text: $text)
@@ -579,8 +587,8 @@ private struct WritingSheet: View {
                     .scrollContentBackground(.hidden)
                     .padding(12)
                     .background(.fill.tertiary, in: .rect(cornerRadius: 20))
-                    .accessibilityLabel("En español o en \(coworker.spanishName.lowercased())")
-                Text("\(text.count) / \(maxInputChars)")
+                    .accessibilityLabel(title)
+                Text(verbatim: "\(text.count) / \(maxInputChars)")
                     .font(.caption)
                     .foregroundStyle(tooLong ? .red : .secondary)
                 Button { onTranslate(text) } label: {
@@ -591,7 +599,7 @@ private struct WritingSheet: View {
                 Spacer()
             }
             .padding()
-            .navigationTitle("En español o en \(coworker.spanishName.lowercased())")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
@@ -640,7 +648,7 @@ private struct DetectionSheet: View {
                 .buttonBorderShape(.circle)
                 .tint(.orange)
                 .disabled(!canListen)
-                .accessibilityLabel(listening ? "Terminar" : "Escuchar")
+                .accessibilityLabel(listening ? String(localized: "Terminar") : String(localized: "Escuchar"))
                 if listening {
                     Text("Escuchando… toca para terminar").font(.headline)
                     ProgressView(value: Double(level)).frame(maxWidth: 200)
@@ -662,7 +670,7 @@ private struct LanguagePicker: View {
     @State private var query = ""
 
     var body: some View {
-        let results = Languages.search(query)
+        let results = Languages.search(query, english: Languages.englishUI)
         let browsing = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         NavigationStack {
             List {
@@ -678,7 +686,7 @@ private struct LanguagePicker: View {
                     Section { ForEach(results) { row($0) } }
                 }
                 Section {
-                    Text("🔇 = sin voz en este teléfono. \(installVoicesHint)")
+                    Text(String(localized: "🔇 = sin voz en este teléfono.") + " " + installVoicesHint)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -702,7 +710,7 @@ private struct LanguagePicker: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(language.nativeName).font(.title3)
-                    Text(language.spanishName + (voiceless ? "  🔇" : "")).font(.subheadline).foregroundStyle(.secondary)
+                    Text(language.uiName + (voiceless ? "  🔇" : "")).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
@@ -710,7 +718,7 @@ private struct LanguagePicker: View {
             .frame(minHeight: 44)
         }
         .tint(.primary)
-        .accessibilityLabel(language.spanishName + (voiceless ? ", sin voz" : ""))
+        .accessibilityLabel(language.uiName + (voiceless ? String(localized: ", sin voz") : ""))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

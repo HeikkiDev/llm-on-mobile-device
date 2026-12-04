@@ -1,0 +1,866 @@
+{
+  "sourceLanguage" : "es",
+  "strings" : {
+    "%@ de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    ", sin voz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", no voice"
+          }
+        }
+      }
+    },
+    "Abrir ajustes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "Borrar y descargar de nuevo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete and Download Again"
+          }
+        }
+      }
+    },
+    "Buscar en la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search the list"
+          }
+        }
+      }
+    },
+    "Buscar idioma" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search language"
+          }
+        }
+      }
+    },
+    "Cambiar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
+          }
+        }
+      }
+    },
+    "Cancelar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "Cargando el modelo…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading the model…"
+          }
+        }
+      }
+    },
+    "Cerrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        }
+      }
+    },
+    "Compañero" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coworker"
+          }
+        }
+      }
+    },
+    "Compañero: %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coworker: %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Comprobando la descarga…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking the download…"
+          }
+        }
+      }
+    },
+    "Continuar (%@ de %@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume (%1$@ of %2$@)"
+          }
+        }
+      }
+    },
+    "Deja la app abierta hasta que termine la descarga." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the app open until the download finishes."
+          }
+        }
+      }
+    },
+    "Descarga el modelo de idiomas" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download the language model"
+          }
+        }
+      }
+    },
+    "Descargar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download"
+          }
+        }
+      }
+    },
+    "Descargar igualmente" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download Anyway"
+          }
+        }
+      }
+    },
+    "Detectando idioma…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detecting language…"
+          }
+        }
+      }
+    },
+    "Detectar idioma" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detect language"
+          }
+        }
+      }
+    },
+    "El servidor del modelo no está disponible. Prueba más tarde (HTTP %lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The model server is unavailable. Try later (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "En español o en %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Spanish or in %@"
+          }
+        }
+      }
+    },
+    "Enséñale la pantalla 👀" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show them the screen 👀"
+          }
+        }
+      }
+    },
+    "Escribir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write"
+          }
+        }
+      }
+    },
+    "Escuchando…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listening…"
+          }
+        }
+      }
+    },
+    "Escuchando… toca para terminar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listening… tap to finish"
+          }
+        }
+      }
+    },
+    "Escuchar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listen"
+          }
+        }
+      }
+    },
+    "Eso parece español. Pídele a tu compañero que diga una frase." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That sounds like Spanish. Ask your coworker to say a sentence."
+          }
+        }
+      }
+    },
+    "Esperando al wifi." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for Wi-Fi."
+          }
+        }
+      }
+    },
+    "Esperar al wifi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait for Wi-Fi"
+          }
+        }
+      }
+    },
+    "Este modelo está recomendado para móviles con 8 GB de RAM o más." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This model is recommended for phones with 8 GB of RAM or more."
+          }
+        }
+      }
+    },
+    "Falta la voz española en el teléfono." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Spanish voice is missing on this phone."
+          }
+        }
+      }
+    },
+    "Falta permiso de micrófono" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microphone permission needed"
+          }
+        }
+      }
+    },
+    "Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono y se borra al instante." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runs Google's Gemma 4 E2B (Apache-2.0 license) inside this phone. Audio is processed on the phone and deleted right away."
+          }
+        }
+      }
+    },
+    "HABLA ÉL" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "THEY SPEAK"
+          }
+        }
+      }
+    },
+    "HABLO YO" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I SPEAK"
+          }
+        }
+      }
+    },
+    "Hablando…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speaking…"
+          }
+        }
+      }
+    },
+    "Idioma del compañero" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coworker's language"
+          }
+        }
+      }
+    },
+    "Idioma del compañero: %@. Cambiar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coworker's language: %@. Change"
+          }
+        }
+      }
+    },
+    "La descarga está dañada. Vuelve a intentarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The download is damaged. Try again."
+          }
+        }
+      }
+    },
+    "La descarga ha fallado (HTTP %lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The download failed (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "Las voces se instalan en Ajustes › Accesibilidad › Contenido leído › Voces." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voices are installed in Settings › Accessibility › Spoken Content › Voices."
+          }
+        }
+      }
+    },
+    "Mejor con wifi. Espacio libre necesario: unos %@. Se descarga de Hugging Face." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi recommended. Free space needed: about %@. Downloaded from Hugging Face."
+          }
+        }
+      }
+    },
+    "Mostrar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show"
+          }
+        }
+      }
+    },
+    "No hay espacio suficiente. Libera unos %@ y vuelve a intentarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough space. Free up about %@ and try again."
+          }
+        }
+      }
+    },
+    "No hay ningún idioma con ese nombre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No language with that name"
+          }
+        }
+      }
+    },
+    "No he entendido, repite más despacio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I didn't understand, say it again more slowly"
+          }
+        }
+      }
+    },
+    "No he oído nada" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I didn't hear anything"
+          }
+        }
+      }
+    },
+    "No lo he reconocido" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I didn't recognize it"
+          }
+        }
+      }
+    },
+    "No se ha podido cargar el modelo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load the model."
+          }
+        }
+      }
+    },
+    "No se ha podido guardar el modelo. Libera espacio y vuelve a intentarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the model. Free up space and try again."
+          }
+        }
+      }
+    },
+    "No se ha podido traducir." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't translate."
+          }
+        }
+      }
+    },
+    "No se puede usar el micrófono." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The microphone can't be used."
+          }
+        }
+      }
+    },
+    "Nueva" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        }
+      }
+    },
+    "Para traducir lo que se dice, la app necesita el micrófono. El audio nunca sale del teléfono." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To translate what is said, the app needs the microphone. Audio never leaves the phone."
+          }
+        }
+      }
+    },
+    "Para traducir sin internet, la app necesita descargar un modelo de idiomas una sola vez (%@). Después funciona sin conexión." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To translate without internet, the app needs to download a language model once (%@). After that it works offline."
+          }
+        }
+      }
+    },
+    "Parar la voz" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop the voice"
+          }
+        }
+      }
+    },
+    "Parecidos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Similar"
+          }
+        }
+      }
+    },
+    "Probar otra vez" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        }
+      }
+    },
+    "Pídele que diga una frase en su idioma" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask them to say a sentence in their language"
+          }
+        }
+      }
+    },
+    "Recientes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
+          }
+        }
+      }
+    },
+    "Reintentar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        }
+      }
+    },
+    "Repetir en voz alta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeat aloud"
+          }
+        }
+      }
+    },
+    "Se borra lo que hay en la pantalla." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is on the screen will be cleared."
+          }
+        }
+      }
+    },
+    "Sin conexión. Revisa internet y vuelve a intentarlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Check the internet and try again."
+          }
+        }
+      }
+    },
+    "Son %@ de descarga. ¿Usar datos móviles?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The download is %@. Use mobile data?"
+          }
+        }
+      }
+    },
+    "Sube el volumen 🔊" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn up the volume 🔊"
+          }
+        }
+      }
+    },
+    "Sí" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes"
+          }
+        }
+      }
+    },
+    "Termina la frase…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish the sentence…"
+          }
+        }
+      }
+    },
+    "Terminar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish"
+          }
+        }
+      }
+    },
+    "Toca un botón y habla. La traducción se dice en voz alta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a button and speak. The translation is read aloud."
+          }
+        }
+      }
+    },
+    "Todos" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        }
+      }
+    },
+    "Traduciendo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translating"
+          }
+        }
+      }
+    },
+    "Traduciendo…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translating…"
+          }
+        }
+      }
+    },
+    "Traducir" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translate"
+          }
+        }
+      }
+    },
+    "Vale" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Yo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me"
+          }
+        }
+      }
+    },
+    "toca para parar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tap to stop"
+          }
+        }
+      }
+    },
+    "toca para terminar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tap to finish"
+          }
+        }
+      }
+    },
+    "¿Correcto?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correct?"
+          }
+        }
+      }
+    },
+    "¿Empezar una conversación nueva?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a new conversation?"
+          }
+        }
+      }
+    },
+    "¿Qué idioma habla tu compañero?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which language does your coworker speak?"
+          }
+        }
+      }
+    },
+    "¿Usar datos móviles?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use mobile data?"
+          }
+        }
+      }
+    },
+    "🎤 Que hable él" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🎤 Let them speak"
+          }
+        }
+      }
+    },
+    "🔇 = sin voz en este teléfono." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🔇 = no voice on this phone."
+          }
+        }
+      }
+    },
+    "🔍 Buscar en la lista" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "🔍 Search the list"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -47,11 +47,14 @@ class AppTest {
         moved.forEach { (file, backup) -> backup.renameTo(file) }
     }
 
+    /** In the device's UI language, so the test passes on a Spanish or English emulator. */
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
+
     @Test
     fun showsDownloadStateWithoutModel() {
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("Descarga el modelo de idiomas").assertIsDisplayed()
-            compose.onNodeWithText("Descargar").assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.download_title)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.download)).assertIsDisplayed()
         }
     }
 
@@ -59,7 +62,7 @@ class AppTest {
     fun wrongSizeModelStillShowsDownloadState() {
         File(files, MODEL_FILE).writeBytes(ByteArray(1024))
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithText("Descargar").assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.download)).assertIsDisplayed()
         }
     }
 

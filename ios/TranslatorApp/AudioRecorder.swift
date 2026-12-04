@@ -94,7 +94,7 @@ func wav(_ samples: ArraySlice<Int16>, sampleRate: Int = audioSampleRate) -> Dat
 // MARK: - Microphone
 
 struct MicrophoneError: LocalizedError {
-    var errorDescription: String? { "No se puede usar el micrófono." }
+    var errorDescription: String? { String(localized: "No se puede usar el micrófono.") }
 }
 
 /// Records one turn from the microphone: AVAudioEngine input tap → 16 kHz mono Int16 → VAD → WAV in memory.

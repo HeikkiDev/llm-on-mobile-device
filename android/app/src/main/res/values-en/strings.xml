@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English UI, used when the system language is English. Same keys as values/strings.xml. -->
+<resources>
+    <bool name="english_ui">true</bool>
+
+    <string name="low_ram_warning">This model is recommended for phones with 8 GB of RAM or more.</string>
+    <string name="about">Runs Google\'s Gemma 4 E2B (Apache-2.0 license) inside this phone. Audio is processed on the phone and deleted right away.</string>
+
+    <string name="detect_language">Detect language</string>
+    <string name="coworker_chip">Coworker: %1$s · %2$s</string>
+    <string name="coworker_chip_description">Coworker\'s language: %1$s. Change</string>
+    <string name="choose_language_title">Which language does your coworker speak?</string>
+    <string name="let_coworker_speak">🎤 Let them speak</string>
+    <string name="search_list_icon">🔍 Search the list</string>
+    <string name="search_list">Search the list</string>
+    <string name="coworker_language">Coworker\'s language</string>
+    <string name="search_language">Search language</string>
+    <string name="section_related">Similar</string>
+    <string name="section_recent">Recent</string>
+    <string name="section_all">All</string>
+    <string name="no_language_found">No language with that name</string>
+    <string name="install_voices_hint">🔇 = no voice on this phone. Install voices</string>
+    <string name="no_voice_suffix">, no voice</string>
+
+    <string name="mic_permission_title">Microphone permission needed</string>
+    <string name="mic_permission_text">To translate what is said, the app needs the microphone. Audio never leaves the phone.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="close">Close</string>
+
+    <string name="correct_question">Correct?</string>
+    <string name="yes">Yes</string>
+    <string name="change">Change</string>
+    <string name="spanish_voice_missing">The Spanish voice is missing on this phone.</string>
+    <string name="voice_missing">The %1$s voice is missing on this phone.</string>
+    <string name="install">Install</string>
+    <string name="raise_volume">Turn up the volume 🔊</string>
+    <string name="ok">OK</string>
+    <string name="conversation_empty">Tap a button and speak. The translation is read aloud.</string>
+    <string name="i_speak">I SPEAK</string>
+    <string name="coworker_speaks">THEY SPEAK</string>
+    <string name="write">Write</string>
+    <string name="new_conversation">New</string>
+    <string name="new_conversation_title">Start a new conversation?</string>
+    <string name="new_conversation_text">What is on the screen will be cleared.</string>
+    <string name="cancel">Cancel</string>
+    <string name="listening">Listening…</string>
+    <string name="finish_sentence">Finish the sentence…</string>
+    <string name="tap_to_finish">tap to finish</string>
+    <string name="translating">Translating…</string>
+    <string name="translating_description">Translating</string>
+    <string name="speaking">Speaking…</string>
+    <string name="tap_to_stop">tap to stop</string>
+    <string name="me">Me</string>
+    <string name="coworker">Coworker</string>
+    <string name="retry">Retry</string>
+    <string name="show_screen">Show them the screen 👀</string>
+    <string name="show">Show</string>
+    <string name="stop_voice">Stop the voice</string>
+    <string name="repeat_aloud">Repeat aloud</string>
+
+    <string name="write_field_label">In Spanish or in %1$s</string>
+    <string name="translate">Translate</string>
+
+    <string name="detecting_language">Detecting language…</string>
+    <string name="not_recognized">I didn\'t recognize it</string>
+    <string name="try_again">Try again</string>
+    <string name="ask_for_sentence">Ask them to say a sentence in their language</string>
+    <string name="finish">Finish</string>
+    <string name="listen">Listen</string>
+    <string name="listening_tap_to_finish">Listening… tap to finish</string>
+
+    <string name="loading_model">Loading the model…</string>
+    <string name="download_title">Download the language model</string>
+    <string name="download_text">To translate without internet, the app needs to download a language model once (%1$s). After that it works offline.</string>
+    <string name="download_hint">Wi-Fi recommended. Free space needed: about %1$s. Downloaded from Hugging Face.</string>
+    <string name="resume_download">Resume (%1$s of %2$s)</string>
+    <string name="download">Download</string>
+    <string name="download_progress">%1$s of %2$s</string>
+    <string name="keep_app_open">Keep the app open until the download finishes.</string>
+    <string name="verifying_download">Checking the download…</string>
+    <string name="delete_and_download">Delete and download again</string>
+    <string name="cellular_title">Use mobile data?</string>
+    <string name="cellular_text">The download is %1$s. Use mobile data?</string>
+    <string name="download_anyway">Download anyway</string>
+    <string name="wait_for_wifi">Wait for Wi-Fi</string>
+
+    <string name="not_understood">I didn\'t understand, say it again more slowly</string>
+    <string name="nothing_heard">I didn\'t hear anything</string>
+    <string name="spanish_detected">That sounds like Spanish. Ask your coworker to say a sentence.</string>
+    <string name="mic_unavailable">The microphone can\'t be used.</string>
+    <string name="translation_failed">Couldn\'t translate.</string>
+    <string name="model_load_failed">Couldn\'t load the model.</string>
+    <string name="download_failed">The download failed. Try again.</string>
+    <string name="no_connection">No connection. Check the internet and try again.</string>
+    <string name="download_corrupted">The download is damaged. Try again.</string>
+    <string name="storage_error">Couldn\'t save the model. Free up space and try again.</string>
+    <string name="not_enough_space">Not enough space. Free up about %1$s and try again.</string>
+    <string name="save_failed">Couldn\'t save the model. Try again.</string>
+    <string name="server_unavailable">The model server is unavailable. Try later (HTTP %1$d).</string>
+    <string name="http_error">The download failed (HTTP %1$d).</string>
+</resources>

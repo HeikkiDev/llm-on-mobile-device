@@ -38,8 +38,9 @@ class ModelDownloaderTest {
 
     @Test
     fun serverErrorsAskToTryLater() {
-        assertEquals("El servidor del modelo no está disponible. Prueba más tarde (HTTP 503).", httpErrorMessage(503))
-        assertEquals("La descarga ha fallado (HTTP 400).", httpErrorMessage(400))
+        assertEquals(R.string.server_unavailable, httpError(503).text)
+        assertEquals(listOf<Any>(503), httpError(503).args.toList())
+        assertEquals(R.string.http_error, httpError(400).text)
     }
 
     @get:Rule val tmp = TemporaryFolder()
@@ -54,12 +55,12 @@ class ModelDownloaderTest {
         assertTrue(downloader.isModelValid())
     }
 
-    private fun copyFailure(input: InputStream, output: OutputStream): String? =
+    private fun copyFailure(input: InputStream, output: OutputStream): Int? =
         try {
             runBlocking { copyChunks(input, output, 0) {} }
             null
         } catch (e: DownloadException) {
-            e.message
+            e.text
         }
 
     @Test
@@ -73,7 +74,7 @@ class ModelDownloaderTest {
         val dropped = object : InputStream() {
             override fun read(): Int = throw IOException("connection reset")
         }
-        assertEquals(NO_CONNECTION, copyFailure(dropped, ByteArrayOutputStream()))
+        assertEquals(R.string.no_connection, copyFailure(dropped, ByteArrayOutputStream()))
     }
 
     @Test
@@ -81,6 +82,6 @@ class ModelDownloaderTest {
         val full = object : OutputStream() {
             override fun write(b: Int) = throw IOException("No space left on device")
         }
-        assertEquals(STORAGE_ERROR, copyFailure(ByteArrayInputStream(ByteArray(10)), full))
+        assertEquals(R.string.storage_error, copyFailure(ByteArrayInputStream(ByteArray(10)), full))
     }
 }

@@ -28,6 +28,19 @@ class LanguagesTest {
     }
 
     @Test
+    fun englishUiNamesAreUniqueAndSorted() {
+        assertEquals(Languages.all.size, Languages.all.map { it.englishLabel }.toSet().size)
+        assertEquals(Languages.all.size, Languages.all.map { it.spanishName }.toSet().size)
+        assertEquals("Punjabi (Pakistan)", Languages.byCode("pa-Arab")!!.displayName(english = true))
+        assertEquals("Panyabí (Pakistán)", Languages.byCode("pa-Arab")!!.displayName(english = false))
+        // The prompt name stays the plain English name the model knows (SPEC §6).
+        assertEquals("Punjabi", Languages.byCode("pa-Arab")!!.englishName)
+        assertEquals(Languages.alphabeticalEnglish, Languages.search("", english = true))
+        assertEquals("Albanian", Languages.search("", english = true).first().englishLabel)
+        assertEquals(listOf("pa", "pa-Arab"), Languages.search("punjabi", english = true).map { it.code })
+    }
+
+    @Test
     fun recentsAreDedupedCappedAndMostRecentFirst() {
         var recents = emptyList<String>()
         for (code in listOf("ur", "hi", "ar", "ro", "en", "fr", "hi")) recents = Languages.pushRecent(recents, code)

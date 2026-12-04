@@ -2,6 +2,7 @@ package dev.heikki.translator
 
 import android.content.Context
 import android.net.ConnectivityManager
+import androidx.annotation.StringRes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -28,11 +29,8 @@ private const val BUFFER_BYTES = 1 shl 20
 private const val TIMEOUT_MS = 30_000
 private const val PROGRESS_INTERVAL_MS = 500L
 
-const val NO_CONNECTION = "Sin conexión. Revisa internet y vuelve a intentarlo."
-const val CORRUPTED = "La descarga está dañada. Vuelve a intentarlo."
-const val STORAGE_ERROR = "No se ha podido guardar el modelo. Libera espacio y vuelve a intentarlo."
-
-class DownloadException(message: String) : Exception(message)
+/** A download failure the UI shows: [text] is a string resource, formatted with [args]. */
+class DownloadException(@StringRes val text: Int, vararg val args: Any) : Exception()
 
 enum class NetworkKind { None, Unmetered, Metered }
 
@@ -51,9 +49,9 @@ fun needsNetwork(downloadedBytes: Long): Boolean = downloadedBytes < MODEL_SIZE_
 fun requiredFreeBytes(downloadedBytes: Long): Long =
     MODEL_SIZE_BYTES - downloadedBytes + FREE_SPACE_MARGIN_BYTES
 
-fun httpErrorMessage(code: Int): String = when (code) {
-    403, 404, 410, 429, in 500..599 -> "El servidor del modelo no está disponible. Prueba más tarde (HTTP $code)."
-    else -> "La descarga ha fallado (HTTP $code)."
+fun httpError(code: Int): DownloadException = when (code) {
+    403, 404, 410, 429, in 500..599 -> DownloadException(R.string.server_unavailable, code)
+    else -> DownloadException(R.string.http_error, code)
 }
 
 /**
@@ -69,13 +67,13 @@ suspend fun copyChunks(input: InputStream, output: OutputStream, start: Long, on
         val read = try {
             input.read(buffer)
         } catch (e: IOException) {
-            throw DownloadException(NO_CONNECTION)
+            throw DownloadException(R.string.no_connection)
         }
         if (read < 0) break
         try {
             output.write(buffer, 0, read)
         } catch (e: IOException) {
-            throw DownloadException(STORAGE_ERROR)
+            throw DownloadException(R.string.storage_error)
         }
         done += read
         val now = System.nanoTime() / 1_000_000
@@ -117,7 +115,7 @@ class ModelDownloader(dir: File) {
 
         val needed = requiredFreeBytes(done)
         if (partFile.parentFile!!.usableSpace < needed) {
-            throw DownloadException("No hay espacio suficiente. Libera unos ${formatGb(needed)} y vuelve a intentarlo.")
+            throw DownloadException(R.string.not_enough_space, formatGb(needed))
         }
 
         if (done < MODEL_SIZE_BYTES) {
@@ -132,7 +130,7 @@ class ModelDownloader(dir: File) {
                 val append = when (responseAction(code)) {
                     ResponseAction.Append -> true
                     ResponseAction.Restart -> false
-                    ResponseAction.Fail -> throw DownloadException(httpErrorMessage(code))
+                    ResponseAction.Fail -> throw httpError(code)
                 }
                 if (!append) done = 0
 
@@ -140,12 +138,12 @@ class ModelDownloader(dir: File) {
                     val output = try {
                         FileOutputStream(partFile, append)
                     } catch (e: IOException) {
-                        throw DownloadException(STORAGE_ERROR)
+                        throw DownloadException(R.string.storage_error)
                     }
                     output.use { copyChunks(input, it, done, onProgress) }
                 }
             } catch (e: IOException) {
-                throw DownloadException(NO_CONNECTION)
+                throw DownloadException(R.string.no_connection)
             } finally {
                 connection.disconnect()
             }
@@ -155,18 +153,18 @@ class ModelDownloader(dir: File) {
         onProgress(length)
         if (length > MODEL_SIZE_BYTES) {
             partFile.delete()
-            throw DownloadException(CORRUPTED)
+            throw DownloadException(R.string.download_corrupted)
         }
-        if (length < MODEL_SIZE_BYTES) throw DownloadException(NO_CONNECTION)
+        if (length < MODEL_SIZE_BYTES) throw DownloadException(R.string.no_connection)
 
         if (VERIFY_SHA256) {
             onVerifying()
             if (sha256(partFile) != MODEL_SHA256) {
                 partFile.delete()
-                throw DownloadException(CORRUPTED)
+                throw DownloadException(R.string.download_corrupted)
             }
         }
-        if (!partFile.renameTo(modelFile)) throw DownloadException("No se ha podido guardar el modelo. Vuelve a intentarlo.")
+        if (!partFile.renameTo(modelFile)) throw DownloadException(R.string.save_failed)
     }
 
     private suspend fun sha256(file: File): String = withContext(Dispatchers.IO) {
