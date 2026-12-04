@@ -74,6 +74,17 @@ xcodebuild test -scheme Translator -destination 'platform=iOS Simulator,name=<iP
 
 To run on a physical iPhone, set your own team and bundle ID (the one in the project is a placeholder) in the target's Signing settings.
 
+## Measurements on a real device
+
+| | Android | iOS |
+|---|---|---|
+| Device brand and model | | |
+| Model size on disk | | |
+| RAM used | | |
+| Time to first token | | |
+| Tokens per second | | |
+| Full audio-to-voice latency | | |
+
 ## Known limits
 
 - **Big first download:** 2.6 GB from Hugging Face, foreground only (keep the app open). If Hugging Face removes or gates the file, new installs can't download it; installed apps keep working.
