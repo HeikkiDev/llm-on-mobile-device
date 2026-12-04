@@ -90,7 +90,10 @@ To run on a physical iPhone, set your own team and bundle ID (the one in the pro
 - **Big first download:** 2.6 GB from Hugging Face, foreground only (keep the app open). If Hugging Face removes or gates the file, new installs can't download it; installed apps keep working.
 - **Memory:** 8 GB RAM recommended; on smaller phones translation can be slow or the app may be closed by the system. A warning is shown.
 - **CPU only:** the apps use the LiteRT-LM CPU backend; GPU is not enabled.
-- **Input:** up to 1,000 characters per translation; each translation is independent (no conversation history).
+- **Voice input:** up to 30 s per turn; stops after 2.5 s of silence or a tap; cancelled if no speech in 8 s. Silence detection is volume-based, so loud sites may need a tap to stop.
+- **Typed input:** up to 1,000 characters.
+- **Output:** capped at 1,500 characters; longer or looping output is cancelled ("No he entendido").
+- **No history:** each turn is translated on its own; earlier turns are not sent to the model.
 - **Quality:** a small on-device model; translations can be imperfect, especially for long or idiomatic text.
 - **iOS:** LiteRT-LM for Swift is an early preview; the simulator build is arm64 only (Apple Silicon Macs).
 
