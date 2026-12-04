@@ -1,24 +1,18 @@
-# llm-on-mobile-device
+# Offline Real-Time Translator
 
 | Android | iOS |
 |:---:|:---:|
-| <img src="docs/screenshot-android.png" alt="Traductor Walter main screen on Android with the Hablo yo and Habla él buttons" width="300"> | <img src="docs/screenshot-ios.png" alt="Traductor Walter main screen on iOS with the Hablo yo and Habla él buttons" width="300"> |
+| <img src="docs/screenshot-android.png" alt="Offline Real-Time Translator main screen on Android with the Hablo yo and Habla él buttons" width="300"> | <img src="docs/screenshot-ios.png" alt="Offline Real-Time Translator main screen on iOS with the Hablo yo and Habla él buttons" width="300"> |
 
-A minimalist **on-device translator** for Android and iOS. It runs **Gemma 4 E2B** locally with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) (CPU backend, thinking off).
+A minimalist **on-device voice translator** for Android and iOS, for two people talking face to face. It runs **Gemma 4 E2B** locally with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) (CPU backend, thinking off).
 
-- Type or paste text in any language, pick a target language, get a streamed translation.
+- Two big buttons ("Hablo yo" / "Habla él"): speak, and the phone translates and reads the translation aloud. Speech recognition and translation run on the phone with Gemma 4 E2B's audio encoder; the other person's language is detected automatically and remembered between uses. The UI is in Spanish.
 - Internet is used **once**, on first launch, to download the model (~2.6 GB) from Hugging Face. After that the app is fully offline (works in airplane mode).
-- No analytics, telemetry or any other network call. Your text never leaves the device.
-
-> **Status:** work in progress. The implementation follows [`SPEC.md`](SPEC.md) milestone by milestone.
-
-## Branch `walter`: Traductor Walter
-
-This branch builds **Traductor Walter** (`dev.heikki.walter`), a variant for a Spanish-only speaker talking with one coworker on construction sites. It adds **voice**: two big buttons ("Hablo yo" / "Habla él"), on-device speech recognition and translation by Gemma 4 E2B's audio encoder, translations read aloud with the phone's offline voices, automatic detection of the coworker's language, and the language remembered between uses. The UI is in Spanish. See [`SPEC-WALTER.md`](SPEC-WALTER.md).
-
-- Same model and one-time download as the main app; still fully offline afterwards. Audio is processed on the phone and deleted right away.
+- No analytics, telemetry or any other network call. Audio is processed on the phone and deleted right away.
 - Extra permission: microphone (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`), asked on the first mic tap.
-- Install the Spanish voice (and the coworker's, e.g. Urdu) once, on Wi-Fi: Android *Settings → Accessibility → Text-to-speech output → Speech Services by Google → Install voice data*; iOS *Settings → Accessibility → Spoken Content → Voices*. On Android the app's **Instalar** button opens the same screen (Google's engine is used whenever it is installed, even if the phone's default engine is another). Google offers **Urdu (Pakistan)** (~61 MB) and **Sindhi (India)**, which also reads Arabic-script Sindhi; there is no Pashto or Pakistani Punjabi voice, so Pakistani Punjabi is read by the Urdu voice (same script, Urdu accent). Languages without an offline voice are shown in large text instead.
+- Install the Spanish voice (and the other person's, e.g. Urdu) once, on Wi-Fi: Android *Settings → Accessibility → Text-to-speech output → Speech Services by Google → Install voice data*; iOS *Settings → Accessibility → Spoken Content → Voices*. On Android the app's **Instalar** button opens the same screen (Google's engine is used whenever it is installed, even if the phone's default engine is another). Google offers **Urdu (Pakistan)** (~61 MB) and **Sindhi (India)**, which also reads Arabic-script Sindhi; there is no Pashto or Pakistani Punjabi voice, so Pakistani Punjabi is read by the Urdu voice (same script, Urdu accent). Languages without an offline voice are shown in large text instead.
+
+> **Status:** work in progress. See [`SPEC.md`](SPEC.md) and the voice spec [`SPEC-WALTER.md`](SPEC-WALTER.md).
 
 ## Apps
 
@@ -36,7 +30,7 @@ The iOS app is ready for [iPhone Duo](https://developer.apple.com/iphone-duo/pre
 - Built with the iOS 27.1 SDK; all orientations are allowed, so the app can take any shape.
 - Layout comes from the available space (`GeometryReader`, width vs height), never from `UIScreen.main`, device orientation, idiom or hardcoded sizes. When the space is wider than tall, the two mic buttons get more compact so the conversation keeps room.
 
-<img src="docs/screenshot-iphone-duo.png" alt="Traductor Walter unfolded on the iPhone Duo simulator, with the language chip on top and the Hablo yo and Habla él buttons side by side" width="600">
+<img src="docs/screenshot-iphone-duo.png" alt="Offline Real-Time Translator unfolded on the iPhone Duo simulator, with the language chip on top and the Hablo yo and Habla él buttons side by side" width="600">
 
 To try it: Xcode 27.1 → iPhone Duo simulator (iOS 27.1). In Xcode 27 the Simulator app is **DeviceHub**; pick *iPhone Duo* there. Quitting DeviceHub shuts the simulator down.
 
@@ -78,7 +72,7 @@ xcodebuild -scheme Translator -destination 'generic/platform=iOS Simulator' buil
 xcodebuild test -scheme Translator -destination 'platform=iOS Simulator,name=<iPhone simulator>' CODE_SIGNING_ALLOWED=NO
 ```
 
-To run on a physical iPhone, set your own team and bundle ID (`dev.heikki.walter` is a placeholder) in the target's Signing settings.
+To run on a physical iPhone, set your own team and bundle ID (the one in the project is a placeholder) in the target's Signing settings.
 
 ## Known limits
 
