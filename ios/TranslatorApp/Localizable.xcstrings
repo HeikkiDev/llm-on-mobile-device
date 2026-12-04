@@ -751,6 +751,16 @@
         }
       }
     },
+    "Traductor Offline" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline Translator"
+          }
+        }
+      }
+    },
     "Vale" : {
       "localizations" : {
         "en" : {

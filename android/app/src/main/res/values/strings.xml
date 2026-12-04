@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Spanish: the default UI language. values-en/ holds the English translation; any other system language falls back to this file. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
-    <string name="app_name" translatable="false">Traductor Offline</string>
+    <string name="app_name">Traductor Offline</string>
     <!-- Picks the language names shown in the UI (Language.spanishName / englishLabel). -->
     <bool name="english_ui">false</bool>
 

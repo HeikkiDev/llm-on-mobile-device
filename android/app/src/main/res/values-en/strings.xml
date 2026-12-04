@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- English UI, used when the system language is English. Same keys as values/strings.xml. -->
 <resources>
+    <string name="app_name">Offline Translator</string>
     <bool name="english_ui">true</bool>
 
     <string name="low_ram_warning">This model is recommended for phones with 8 GB of RAM or more.</string>
