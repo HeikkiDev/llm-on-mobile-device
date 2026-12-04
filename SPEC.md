@@ -42,7 +42,7 @@ Everything runs **on-device** with **Gemma 4 E2B** through **LiteRT-LM** (Google
 - **Automatic language detection** of the coworker's language from one spoken sentence, plus manual **search in a list**.
 - **Remember the coworker's language** across launches and auto-select it (plus a short "recent languages" list).
 - **Conversation view**: the current session's turns as bubbles (in memory only).
-- **UI in Spanish (default) + English, from the system language** (issue #18). English system language → English UI; any other → Spanish. No in-app language picker. Only on-screen text is localized (labels, buttons, messages, dialogs, accessibility labels, microphone permission text, language names in the picker); the translation direction (Spanish ⇄ coworker), the prompts (§6), the voices and the app name stay the same. Android: `res/values/strings.xml` (Spanish) + `res/values-en/strings.xml`, `localeConfig` for the system per-app language setting. iOS: `Localizable.xcstrings` + `InfoPlist.xcstrings`, source language `es`, English translation.
+- **UI in Spanish (default) + English, from the system language** (issue #18). English system language → English UI; any other → Spanish. No in-app language picker. Only on-screen text is localized (labels, buttons, messages, dialogs, accessibility labels, microphone permission text, language names in the picker, app name: "Offline Translator" in English); the translation direction (Spanish ⇄ coworker), the prompts (§6) and the voices stay the same. Android: `res/values/strings.xml` (Spanish) + `res/values-en/strings.xml`, `localeConfig` for the system per-app language setting. iOS: `Localizable.xcstrings` + `InfoPlist.xcstrings`, source language `es`, English translation.
 - **Network rule:** the *only* network access in the whole app is the one-time model download (§2.1), from the pinned Hugging Face URL. Recognition, translation and speech are 100 % local and must work in airplane mode once the model is installed. No analytics, telemetry, update checks, crash reporting, fonts/images from the web, cloud speech or any other network call. Once a valid model is present, the app makes **zero** network requests.
 
 ### 1.3 Non-goals
@@ -143,7 +143,7 @@ Download rules (both platforms):
 │   └── app/src/main/
 │       ├── AndroidManifest.xml
 │       ├── res/values/strings.xml       # Spanish strings (default); app_name = "Traductor Offline"
-│       ├── res/values-en/strings.xml    # English strings (system language English)
+│       ├── res/values-en/strings.xml    # English strings (system language English); app_name = "Offline Translator"
 │       ├── res/xml/locales_config.xml   # es, en
 │       └── java/dev/heikki/translator/
 │           ├── MainActivity.kt          # setContent { TranslatorTheme { TranslatorScreen() } }
@@ -177,10 +177,10 @@ Download rules (both platforms):
 |---|---|
 | Android `applicationId` / code package | `dev.heikki.translator` |
 | iOS bundle ID | `dev.heikki.translator` (placeholder; set your own team and ID to run on a device) |
-| App name (launcher / home screen) | **"Traductor Offline"** |
+| App name (launcher / home screen) | **"Traductor Offline"** (English UI: "Offline Translator") |
 | Xcode target / scheme | `Translator` |
 
-iOS Info.plist: `NSMicrophoneUsageDescription` (Spanish; English in `InfoPlist.xcstrings`), `CFBundleDisplayName = Traductor Offline`, development region `es`, known regions `es`, `en`.
+iOS Info.plist: `NSMicrophoneUsageDescription` (Spanish; English in `InfoPlist.xcstrings`), `CFBundleDisplayName = Traductor Offline` ("Offline Translator" in `InfoPlist.xcstrings`), development region `es`, known regions `es`, `en`.
 
 ## 3.1 CI: two GitHub Actions workflows (build + tests only)
 
