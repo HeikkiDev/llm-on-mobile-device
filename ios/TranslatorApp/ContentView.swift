@@ -28,7 +28,7 @@ struct ContentView: View {
                     DownloadView()
                 }
             }
-            .navigationTitle("Traductor Walter")
+            .navigationTitle("Traductor Offline")
             .navigationBarTitleDisplayMode(.inline)
         }
         .sheet(isPresented: Binding(get: { picker != nil }, set: { if !$0 { picker = nil } })) {
@@ -284,7 +284,7 @@ private struct ConversationView: View {
         return GlassEffectContainer {
             VStack(spacing: 8) {
                 HStack(spacing: 12) {
-                    MicButton(side: .walter, label: "HABLO YO", wideLayout: wideLayout)
+                    MicButton(side: .me, label: "HABLO YO", wideLayout: wideLayout)
                     MicButton(side: .coworker, label: "HABLA ÉL", wideLayout: wideLayout)
                 }
                 HStack {
@@ -370,7 +370,7 @@ private struct MicButton: View {
         }
         .buttonStyle(.glassProminent)
         .buttonBorderShape(.roundedRectangle(radius: 28))
-        .tint(side == .walter ? .blue : .orange)
+        .tint(side == .me ? .blue : .orange)
         .disabled(!enabled)
         .phaseAnimator(pulse ? [1.0, 1.05] : [1.0]) { content, scale in
             content.scaleEffect(scale)
@@ -411,14 +411,14 @@ private struct Bubble: View {
     let onShow: () -> Void
 
     var body: some View {
-        let walter = turn.side == .walter
+        let mine = turn.side == .me
         let voiceless = model.voiceless.contains(turn.target.code)
         let speaking = model.activity == .speaking(turnId: turn.id)
         let canAct = model.activity == .idle || { if case .speaking = model.activity { true } else { false } }()
         HStack {
-            if walter { Spacer(minLength: 40) }
+            if mine { Spacer(minLength: 40) }
             VStack(alignment: .leading, spacing: 6) {
-                Text((walter ? "Walter" : "Compañero") + (turn.typed ? " ⌨" : ""))
+                Text((mine ? "Yo" : "Compañero") + (turn.typed ? " ⌨" : ""))
                     .font(.subheadline.weight(.semibold))
                     .accessibilityHidden(true)
                 if !turn.translation.isEmpty {
@@ -468,8 +468,8 @@ private struct Bubble: View {
             }
             .padding(16)
             .frame(maxWidth: 340, alignment: .leading)
-            .background(walter ? Color.blue.opacity(0.16) : Color.orange.opacity(0.18), in: .rect(cornerRadius: 24))
-            if !walter { Spacer(minLength: 40) }
+            .background(mine ? Color.blue.opacity(0.16) : Color.orange.opacity(0.18), in: .rect(cornerRadius: 24))
+            if !mine { Spacer(minLength: 40) }
         }
     }
 }

@@ -11,7 +11,7 @@ import java.io.ByteArrayOutputStream
 import kotlin.coroutines.coroutineContext
 import kotlin.math.sqrt
 
-// Gemma 4 audio input: 16 kHz mono, at most 30 s (model card). SPEC-WALTER §4.1.
+// Gemma 4 audio input: 16 kHz mono, at most 30 s (model card). SPEC-VOICE §4.1.
 const val SAMPLE_RATE = 16_000
 const val MAX_RECORDING_MS = 30_000
 const val SILENCE_TO_STOP_MS = 2_500
@@ -19,7 +19,7 @@ const val NO_SPEECH_TIMEOUT_MS = 8_000
 const val FRAME_MS = 30
 const val FRAME_SAMPLES = SAMPLE_RATE * FRAME_MS / 1000
 
-// VAD tuning (16-bit RMS). Revisit on site (SPEC-WALTER W5).
+// VAD tuning (16-bit RMS). Revisit on site (SPEC-VOICE W5).
 private const val SPEECH_FACTOR = 3.0
 private const val MIN_SPEECH_RMS = 250.0
 private const val SPEECH_FRAMES_TO_START = 3

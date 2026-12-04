@@ -2,7 +2,7 @@ import AVFAudio
 import Foundation
 import Synchronization
 
-// Gemma 4 audio input: 16 kHz mono, at most 30 s (model card). SPEC-WALTER §4.1.
+// Gemma 4 audio input: 16 kHz mono, at most 30 s (model card). SPEC-VOICE §4.1.
 let audioSampleRate = 16_000
 let maxRecordingMs = 30_000
 let warnRecordingMs = 25_000
@@ -11,7 +11,7 @@ let noSpeechTimeoutMs = 8_000
 let frameMs = 30
 let frameSamples = audioSampleRate * frameMs / 1000
 
-// VAD tuning (16-bit RMS). Revisit on site (SPEC-WALTER W5).
+// VAD tuning (16-bit RMS). Revisit on site (SPEC-VOICE W5).
 private let speechFactor = 3.0
 private let minSpeechRms = 250.0
 private let speechFramesToStart = 3
@@ -103,7 +103,7 @@ struct MicrophoneError: LocalizedError {
 final class AudioRecorder {
     private var capture: Capture?
 
-    /// Asks for the microphone the first time (SPEC-WALTER §4.1: on the first mic tap, never at launch).
+    /// Asks for the microphone the first time (SPEC-VOICE §4.1: on the first mic tap, never at launch).
     static func requestPermission() async -> Bool {
         switch AVAudioApplication.shared.recordPermission {
         case .granted: true

@@ -14,7 +14,7 @@ private let coworkerSpeechRate: Float = 0.9
 private let lowVolume: Float = 0.4
 private let coworkerKey = "coworker"
 private let recentsKey = "recents"
-/// Spanish is a candidate too, so Walter speaking by mistake is recognised (§5.3).
+/// Spanish is a candidate too, so the user speaking by mistake is recognised (§5.3).
 private let detectionCandidates = Languages.all + [Languages.spanish]
 
 enum ModelStatus: Equatable {
@@ -30,8 +30,8 @@ enum ModelStatus: Equatable {
 }
 
 enum Side {
-    case walter, coworker
-    var other: Side { self == .walter ? .coworker : .walter }
+    case me, coworker
+    var other: Side { self == .me ? .coworker : .me }
 }
 
 /// One bubble. `transcript` is what was said (or typed); `translation` is shown large and spoken.
@@ -47,7 +47,7 @@ struct Turn: Identifiable, Equatable {
     var typed = false
 }
 
-/// What the app is doing right now; only one turn at a time (SPEC-WALTER §5.2).
+/// What the app is doing right now; only one turn at a time (SPEC-VOICE §5.2).
 enum Activity: Equatable {
     case idle
     case listening(Side, level: Float = 0, elapsedMs: Int = 0, detecting: Bool = false)
@@ -316,7 +316,7 @@ final class TranslatorModel {
 
     private func translateAudio(_ side: Side, _ wav: Data) async {
         guard let coworker else { activity = .idle; return }
-        let (source, target) = side == .walter ? (Languages.spanish, coworker) : (coworker, Languages.spanish)
+        let (source, target) = side == .me ? (Languages.spanish, coworker) : (coworker, Languages.spanish)
         lastRequest = .audio(side, wav)
         let id = addTurn(Turn(id: nextId(), side: side, source: source, target: target), activity: .translating(side))
         let prompt = Message(of: .text(buildSpeechPrompt(source: source, target: target)), .audioData(wav))
@@ -334,8 +334,8 @@ final class TranslatorModel {
         guard activity == .idle else { return }
         lastRequest = .text(text)
         let id = addTurn(
-            Turn(id: nextId(), side: .walter, source: Languages.spanish, target: coworker, transcript: text, typed: true),
-            activity: .translating(.walter)
+            Turn(id: nextId(), side: .me, source: Languages.spanish, target: coworker, transcript: text, typed: true),
+            activity: .translating(.me)
         )
         turnTask = Task {
             await runTurn(id, system: buildTextSystemInstruction(coworker), message: Message(text)) { raw, _ in

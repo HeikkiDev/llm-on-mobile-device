@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Translator
 
-/// SPEC.md §8 / SPEC-WALTER §8: networking is confined to ModelDownloader.swift, the only URL is the model URL,
+/// SPEC.md §8 / SPEC-VOICE §8: networking is confined to ModelDownloader.swift, the only URL is the model URL,
 /// and no platform speech recognizer is used (they may send audio to a server).
 struct NetworkScopeTests {
     private static let appSources: [(name: String, text: String)] = {

@@ -1,6 +1,6 @@
 import AVFAudio
 
-/// Thin wrapper over AVSpeechSynthesizer (SPEC-WALTER §4.2). Its voices are installed on the phone and
+/// Thin wrapper over AVSpeechSynthesizer (SPEC-VOICE §4.2). Its voices are installed on the phone and
 /// synthesize on-device; a language without an installed voice gets nil, and the screen is shown instead.
 @MainActor
 final class Speaker: NSObject, AVSpeechSynthesizerDelegate {

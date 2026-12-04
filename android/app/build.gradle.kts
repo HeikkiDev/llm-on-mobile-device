@@ -8,7 +8,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "dev.heikki.walter"
+        applicationId = "dev.heikki.translator"
         minSdk = 26
         targetSdk = 37
         versionCode = 1

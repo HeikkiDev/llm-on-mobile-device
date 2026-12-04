@@ -2,7 +2,7 @@ name: Android
 
 on:
   push:
-    branches: [main, walter]
+    branches: [main]
     paths: ['android/**', 'scripts/check.sh', '.github/workflows/android.yml']
   pull_request:
     paths: ['android/**', 'scripts/check.sh', '.github/workflows/android.yml']

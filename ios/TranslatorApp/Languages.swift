@@ -45,7 +45,7 @@ private func splitTag(_ tag: String) -> (language: String, region: String) {
 }
 
 enum Languages {
-    /// Walter's language. Fixed; not in the coworker list.
+    /// The user's language. Fixed; not in the coworker list.
     static let spanish = Language("es", "Español", "Spanish", "Español", "es-ES")
 
     static let all: [Language] = [

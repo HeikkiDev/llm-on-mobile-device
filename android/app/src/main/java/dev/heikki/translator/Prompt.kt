@@ -2,7 +2,7 @@ package dev.heikki.translator
 
 import java.util.Locale
 
-// Prompts (SPEC-WALTER §3.3). Languages are named in English, which the model follows best.
+// Prompts (SPEC-VOICE §3.3). Languages are named in English, which the model follows best.
 
 const val SPEECH_SYSTEM_INSTRUCTION =
     "You are a speech translation engine. Follow the requested output format exactly. Never add explanations."

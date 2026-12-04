@@ -5,7 +5,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * SPEC §8 / SPEC-WALTER §8: network code lives only in ModelDownloader.kt, no networking/analytics libraries,
+ * SPEC §8 / SPEC-VOICE §8: network code lives only in ModelDownloader.kt, no networking/analytics libraries,
  * no platform speech recognizers (they may use the cloud), and TTS never synthesizes over the network.
  */
 class NetworkScopeTest {

@@ -118,7 +118,7 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
         pendingMic = null
         if (granted && pending != null) viewModel.onMic(pending.first, pending.second) else if (!granted) micDenied = true
     }
-    // RECORD_AUDIO is requested on the first mic tap, never at launch (SPEC-WALTER §4.1).
+    // RECORD_AUDIO is requested on the first mic tap, never at launch (SPEC-VOICE §4.1).
     val mic: (Side, Boolean) -> Unit = { side, detecting ->
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             viewModel.onMic(side, detecting)
@@ -142,7 +142,7 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
                     if (conversation && coworker != null) {
                         LanguageChip(coworker, voiceless = coworker.code in state.voiceless) { picker = emptyList() }
                     } else {
-                        Text("Traductor Walter")
+                        Text("Traductor Offline")
                     }
                 },
                 actions = {
@@ -349,8 +349,8 @@ private fun ConversationContent(
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MicButton(
-                        side = Side.Walter, label = "HABLO YO", state = state,
-                        modifier = Modifier.weight(1f), onClick = { mic(Side.Walter, false) },
+                        side = Side.Me, label = "HABLO YO", state = state,
+                        modifier = Modifier.weight(1f), onClick = { mic(Side.Me, false) },
                     )
                     MicButton(
                         side = Side.Coworker, label = "HABLA ÉL", state = state,
@@ -437,7 +437,7 @@ private fun MicButton(side: Side, label: String, state: UiState, modifier: Modif
             animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "scale",
         ).value
     } else 1f
-    val colors = if (side == Side.Walter) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(
+    val colors = if (side == Side.Me) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(
         containerColor = MaterialTheme.colorScheme.tertiary,
         contentColor = MaterialTheme.colorScheme.onTertiary,
     )
@@ -477,7 +477,7 @@ private fun MicButton(side: Side, label: String, state: UiState, modifier: Modif
 
 @Composable
 private fun LocalContentColorOrWhite(side: Side): Color =
-    if (side == Side.Walter) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiary
+    if (side == Side.Me) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiary
 
 /** Light tick when listening starts, double tick when it stops (§4.2). No VIBRATE permission needed. */
 @Composable
@@ -510,18 +510,18 @@ private fun Bubble(
     onShow: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val walter = turn.side == Side.Walter
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (walter) Alignment.CenterEnd else Alignment.CenterStart) {
+    val mine = turn.side == Side.Me
+    Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Card(
             modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(0.88f),
             colors = CardDefaults.cardColors(
-                containerColor = if (walter) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
+                containerColor = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
             ),
             shape = MaterialTheme.shapes.extraLarge,
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    (if (walter) "Walter" else "Compañero") + (if (turn.typed) " ⌨" else ""),
+                    (if (mine) "Yo" else "Compañero") + (if (turn.typed) " ⌨" else ""),
                     style = MaterialTheme.typography.labelLarge,
                 )
                 if (turn.translation.isNotEmpty()) {

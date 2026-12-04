@@ -42,7 +42,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_ID = "dev.heikki.walter"
+APP_ID = "dev.heikki.translator"
 ANDROID_ACTIVITY = f"{APP_ID}/dev.heikki.translator.MainActivity"
 MODEL_FILE = "gemma-4-E2B-it.litertlm"
 PART_FILE = MODEL_FILE + ".part"

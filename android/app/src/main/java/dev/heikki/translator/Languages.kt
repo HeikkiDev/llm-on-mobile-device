@@ -19,7 +19,7 @@ data class Language(
 )
 
 object Languages {
-    /** Walter's language. Fixed; not in the coworker list. */
+    /** The user's language. Fixed; not in the coworker list. */
     val spanish = Language("es", "Español", "Spanish", "Español", "es-ES")
 
     val all = listOf(

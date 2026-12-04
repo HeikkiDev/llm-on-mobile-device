@@ -59,9 +59,9 @@ sealed interface ModelStatus {
     data class Error(val message: String, val loadFailed: Boolean = false) : ModelStatus
 }
 
-enum class Side { Walter, Coworker }
+enum class Side { Me, Coworker }
 
-fun Side.other() = if (this == Side.Walter) Side.Coworker else Side.Walter
+fun Side.other() = if (this == Side.Me) Side.Coworker else Side.Me
 
 /** One bubble. [transcript] is what was said (or typed); [translation] is shown large and spoken. */
 data class Turn(
@@ -76,7 +76,7 @@ data class Turn(
     val typed: Boolean = false,
 )
 
-/** What the app is doing right now; only one turn at a time (SPEC-WALTER §5.2). */
+/** What the app is doing right now; only one turn at a time (SPEC-VOICE §5.2). */
 sealed interface Activity {
     data object Idle : Activity
     data class Listening(val side: Side, val level: Float = 0f, val elapsedMs: Int = 0, val detecting: Boolean = false) : Activity
@@ -324,7 +324,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun translateAudio(side: Side, wav: ByteArray) {
         val coworker = _state.value.coworker ?: return setActivity(Activity.Idle)
-        val (source, target) = if (side == Side.Walter) Languages.spanish to coworker else coworker to Languages.spanish
+        val (source, target) = if (side == Side.Me) Languages.spanish to coworker else coworker to Languages.spanish
         lastRequest = Request.Audio(side, wav)
         val id = addTurn(Turn(nextTurnId++, side, source, target), Activity.Translating(side))
         val contents = Contents.of(Content.Text(buildSpeechPrompt(source, target)), Content.AudioBytes(wav))
@@ -344,8 +344,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.activity !is Activity.Idle) return
         lastRequest = Request.Text(text)
         val id = addTurn(
-            Turn(nextTurnId++, Side.Walter, Languages.spanish, coworker, transcript = text, typed = true),
-            Activity.Translating(Side.Walter),
+            Turn(nextTurnId++, Side.Me, Languages.spanish, coworker, transcript = text, typed = true),
+            Activity.Translating(Side.Me),
         )
         turnJob = viewModelScope.launch {
             runTurn(id, buildTextSystemInstruction(coworker), Contents.of(text)) { raw, _ -> text to raw.trim() }
@@ -566,7 +566,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-/** Spanish is a candidate too, so Walter speaking by mistake is recognised (§5.3). */
+/** Spanish is a candidate too, so the user speaking by mistake is recognised (§5.3). */
 private val DETECTION_CANDIDATES = Languages.all + Languages.spanish
 
 private fun isLowRam(app: Application): Boolean {
