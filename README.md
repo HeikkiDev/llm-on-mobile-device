@@ -12,7 +12,7 @@ A minimalist **on-device voice translator** for Android and iOS, for two people 
 - Extra permission: microphone (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`), asked on the first mic tap.
 - Install the Spanish voice (and the other person's, e.g. Urdu) once, on Wi-Fi: Android *Settings → Accessibility → Text-to-speech output → Speech Services by Google → Install voice data*; iOS *Settings → Accessibility → Spoken Content → Voices*. On Android the app's **Instalar** button opens the same screen (Google's engine is used whenever it is installed, even if the phone's default engine is another). Google offers **Urdu (Pakistan)** (~61 MB) and **Sindhi (India)**, which also reads Arabic-script Sindhi; there is no Pashto or Pakistani Punjabi voice, so Pakistani Punjabi is read by the Urdu voice (same script, Urdu accent). Languages without an offline voice are shown in large text instead.
 
-> **Status:** work in progress. See [`SPEC.md`](SPEC.md) and the voice spec [`SPEC-VOICE.md`](SPEC-VOICE.md).
+> **Status:** work in progress. See [`SPEC.md`](SPEC.md) (source of truth).
 
 ## Apps
 

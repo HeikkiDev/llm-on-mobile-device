@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Thin wrapper over the system TextToSpeech that only ever uses voices installed on the phone
- * (SPEC-VOICE §4.2): no network voices, and network synthesis is explicitly disabled.
+ * (SPEC §7.2): no network voices, and network synthesis is explicitly disabled.
  *
  * Binds to Google's engine when it is installed, whatever the phone's default engine is: Google's has the
  * Urdu (Pakistan) voice as a free download (verified 2026-11-20); maker engines (Samsung, Xiaomi…) may not.

@@ -1,6 +1,6 @@
 import Foundation
 
-// Prompts (SPEC-VOICE §3.3). Languages are named in English, which the model follows best.
+// Prompts (SPEC §6.3). Languages are named in English, which the model follows best.
 
 let speechSystemInstruction =
     "You are a speech translation engine. Follow the requested output format exactly. Never add explanations."
@@ -137,7 +137,7 @@ private let spanishWords: Set<String> = [
     "más", "pero", "muy", "está", "aquí", "eso", "esto", "yo", "tú", "favor", "dónde", "qué", "cómo",
 ]
 
-/// Rough "how Spanish does this look" score: Spanish stop-words plus ñ/¿/¡. Cosmetic only (§3.3 C).
+/// Rough "how Spanish does this look" score: Spanish stop-words plus ñ/¿/¡. Cosmetic only (§6.3 C).
 func spanishScore(_ text: String) -> Int {
     let words = text.lowercased().split(whereSeparator: { !$0.isLetter })
     return words.filter { spanishWords.contains(String($0)) }.count + text.filter { "ñÑ¿¡".contains($0) }.count

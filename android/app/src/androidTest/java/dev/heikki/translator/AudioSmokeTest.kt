@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * Local-only smoke test of Gemma audio (SPEC-VOICE §9, never in CI): skipped unless the model and
+ * Local-only smoke test of Gemma audio (SPEC §11, never in CI): skipped unless the model and
  * WAV clips named `<code>.wav` (e.g. `es.wav`, `ur.wav`) are in the app's `files/smoke/` directory.
  * Results are logged under the tag "AudioSmoke".
  */

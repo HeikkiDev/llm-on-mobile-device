@@ -118,7 +118,7 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
         pendingMic = null
         if (granted && pending != null) viewModel.onMic(pending.first, pending.second) else if (!granted) micDenied = true
     }
-    // RECORD_AUDIO is requested on the first mic tap, never at launch (SPEC-VOICE §4.1).
+    // RECORD_AUDIO is requested on the first mic tap, never at launch (SPEC §7.1).
     val mic: (Side, Boolean) -> Unit = { side, detecting ->
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             viewModel.onMic(side, detecting)
@@ -479,7 +479,7 @@ private fun MicButton(side: Side, label: String, state: UiState, modifier: Modif
 private fun LocalContentColorOrWhite(side: Side): Color =
     if (side == Side.Me) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiary
 
-/** Light tick when listening starts, double tick when it stops (§4.2). No VIBRATE permission needed. */
+/** Light tick when listening starts, double tick when it stops (§7.2). No VIBRATE permission needed. */
 @Composable
 private fun Haptics(activity: Activity) {
     val view = LocalView.current
@@ -570,7 +570,7 @@ private fun Bubble(
     }
 }
 
-/** Full screen, white on black, the largest font that fits: for the coworker to read (§4.2). */
+/** Full screen, white on black, the largest font that fits: for the coworker to read (§7.2). */
 @Composable
 private fun ShowFullScreen(text: String, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {

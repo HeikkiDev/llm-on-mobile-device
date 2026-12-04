@@ -119,7 +119,7 @@ enum Languages {
         ["uk", "ru", "bg", "pl"],
     ]
 
-    /// Languages easily confused with `language` by ear (shown first after a detection, §5.3), itself first.
+    /// Languages easily confused with `language` by ear (shown first after a detection, §8.3), itself first.
     static func related(_ language: Language) -> [Language] {
         var codes = [language.code]
         for code in relatedGroups.filter({ $0.contains(language.code) }).joined() where !codes.contains(code) {

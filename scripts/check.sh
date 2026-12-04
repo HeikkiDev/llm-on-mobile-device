@@ -4,7 +4,7 @@
 #   scripts/check.sh [android|ios|all]     (default: all)
 #
 # Builds and runs the unit tests without the model file (SPEC.md §3.1). It does not cover the
-# emulator/simulator and airplane-mode checks (SPEC.md §9); those are still run by hand for now.
+# emulator/simulator and airplane-mode checks (SPEC.md §11); those are still run by hand for now.
 # A platform that cannot run on this machine is skipped, unless it was named explicitly or
 # CHECK_STRICT=1 is set (CI sets it), in which case it fails.
 set -euo pipefail

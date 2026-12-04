@@ -3,7 +3,7 @@
 
     scripts/ui-check.py ios|android [scenario ...] [--no-build]
 
-Scenarios (default: translate; SPEC.md §9):
+Scenarios (default: translate; SPEC.md §11):
     translate       type a Spanish sentence, translate it, check the result
     airplane        translate with no network: Android airplane mode; iOS checks the app opens no
                     socket (the Simulator shares the Mac's network and cannot go offline alone)

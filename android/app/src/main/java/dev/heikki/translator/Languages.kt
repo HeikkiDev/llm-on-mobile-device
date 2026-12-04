@@ -90,7 +90,7 @@ object Languages {
         listOf("uk", "ru", "bg", "pl"),
     )
 
-    /** Languages easily confused with [language] by ear (shown first after a detection, §5.3), itself first. */
+    /** Languages easily confused with [language] by ear (shown first after a detection, §8.3), itself first. */
     fun related(language: Language): List<Language> =
         (listOf(language.code) + RELATED.filter { language.code in it }.flatten())
             .distinct().mapNotNull { byCode(it) }

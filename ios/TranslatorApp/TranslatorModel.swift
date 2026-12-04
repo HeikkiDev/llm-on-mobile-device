@@ -14,7 +14,7 @@ private let coworkerSpeechRate: Float = 0.9
 private let lowVolume: Float = 0.4
 private let coworkerKey = "coworker"
 private let recentsKey = "recents"
-/// Spanish is a candidate too, so the user speaking by mistake is recognised (§5.3).
+/// Spanish is a candidate too, so the user speaking by mistake is recognised (§8.3).
 private let detectionCandidates = Languages.all + [Languages.spanish]
 
 enum ModelStatus: Equatable {
@@ -47,7 +47,7 @@ struct Turn: Identifiable, Equatable {
     var typed = false
 }
 
-/// What the app is doing right now; only one turn at a time (SPEC-VOICE §5.2).
+/// What the app is doing right now; only one turn at a time (SPEC §8.2).
 enum Activity: Equatable {
     case idle
     case listening(Side, level: Float = 0, elapsedMs: Int = 0, detecting: Bool = false)
@@ -104,7 +104,7 @@ final class TranslatorModel {
     @ObservationIgnored private var stopRequested = false
     @ObservationIgnored private var cellularAccepted = false
     @ObservationIgnored private var nextTurnId = 1
-    /// Kept in memory only, for "Reintentar"; replaced by the next turn (§5.2).
+    /// Kept in memory only, for "Reintentar"; replaced by the next turn (§8.2).
     @ObservationIgnored private var lastRequest: Request?
 
     init() {
@@ -239,7 +239,7 @@ final class TranslatorModel {
 
     // MARK: Turns
 
-    /// A tap on "Hablo yo" / "Habla él" (or the detection mic): start, stop, or barge in (§4.1, §5.2).
+    /// A tap on "Hablo yo" / "Habla él" (or the detection mic): start, stop, or barge in (§7.1, §8.2).
     func onMic(_ side: Side, detecting: Bool = false) {
         switch activity {
         case .listening(let listeningSide, _, _, _):
@@ -309,7 +309,7 @@ final class TranslatorModel {
             setCoworker(language)
             detectSheet = nil
             confirmLanguage = language
-            // The same clip becomes the first bubble, so detection costs no extra turn (§5.3).
+            // The same clip becomes the first bubble, so detection costs no extra turn (§8.3).
             await translateAudio(.coworker, wav)
         }
     }
@@ -326,7 +326,7 @@ final class TranslatorModel {
         }
     }
 
-    /// Writing mode (§3.3 C): one prompt for both directions; the bubble side is guessed afterwards.
+    /// Writing mode (§6.3 C): one prompt for both directions; the bubble side is guessed afterwards.
     func translateText(_ input: String) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let coworker, status == .ready, !text.isEmpty, text.count <= maxInputChars else { return }

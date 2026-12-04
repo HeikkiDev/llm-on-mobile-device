@@ -5,7 +5,7 @@
 On first use the app downloads the model once from Hugging Face (pinned commit URL in SPEC.md §2.1); after that it is offline forever.
 Two native apps in this repo: `android/` (Kotlin + Jetpack Compose) and `ios/` (Swift + SwiftUI).
 
-**Source of truth:** [`SPEC-VOICE.md`](SPEC-VOICE.md), a delta over [`SPEC.md`](SPEC.md). Read both before coding; SPEC-VOICE wins where they differ. Follow its milestones (W0–W5) in order.
+**Source of truth:** [`SPEC.md`](SPEC.md). Read it fully before coding. Follow its milestones (W0–W5) in order.
 App/bundle ID and Android code package: `dev.heikki.translator`. UI strings are Spanish only.
 
 **Hard constraints**
@@ -50,6 +50,6 @@ Start with `scripts/ui-check.py ios|android [scenario ...|all]` (scenarios: `tra
 
 **The one command:** `scripts/check.sh [android|ios|all]` builds and runs the unit tests without the model. CI runs exactly this, so run it before claiming a task done. It does not cover the emulator/simulator and airplane-mode checks; use `scripts/ui-check.py` (above) for those.
 
-**Done means:** `scripts/check.sh` passes locally and in CI (builds without the model present), network-scope and airplane-mode checks in SPEC.md §8–§9 pass.
+**Done means:** `scripts/check.sh` passes locally and in CI (builds without the model present), network-scope and airplane-mode checks in SPEC.md §10–§11 pass.
 
 **No proof, not done.** A change is not done, and a PR is not ready, until its description shows evidence that it works, using `.github/pull_request_template.md`: CI green, the `summary.md` of `scripts/ui-check.py` on both platforms for any change the app's behaviour can show, plus screenshots or logs for every manual check, each saying what was done and what was seen. Anything not verified is listed as such, with the reason; never tick a box you did not check. "Tests pass" alone is not proof of a UI, download, engine or platform-behaviour change.

@@ -311,7 +311,7 @@ private struct ShownText: Identifiable {
     let text: String
 }
 
-/// One of the two big buttons: idle → Escuchando… → Traduciendo… → Hablando… (§5.2).
+/// One of the two big buttons: idle → Escuchando… → Traduciendo… → Hablando… (§8.2).
 private struct MicButton: View {
     @Environment(TranslatorModel.self) private var model
     let side: Side
@@ -380,7 +380,7 @@ private struct MicButton: View {
     }
 }
 
-/// Light tick when listening starts, double tick when it stops (§4.2).
+/// Light tick when listening starts, double tick when it stops (§7.2).
 private struct Haptics: ViewModifier {
     let listening: Bool
     @State private var start = 0
@@ -543,7 +543,7 @@ private struct MessageToast: View {
     }
 }
 
-/// Full screen, white on black, the largest font that fits: for the coworker to read (§4.2).
+/// Full screen, white on black, the largest font that fits: for the coworker to read (§7.2).
 private struct ShowFullScreen: View {
     @Environment(\.dismiss) private var dismiss
     let text: String
@@ -715,7 +715,7 @@ private struct LanguagePicker: View {
     }
 }
 
-/// Model credit (§11). Plain text: the licence link lives in the README, so the app holds no URL but the model's.
+/// Model credit (§13). Plain text: the licence link lives in the README, so the app holds no URL but the model's.
 private struct AboutText: View {
     var body: some View {
         Text(aboutText)

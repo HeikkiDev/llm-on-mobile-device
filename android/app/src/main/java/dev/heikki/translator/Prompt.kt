@@ -2,7 +2,7 @@ package dev.heikki.translator
 
 import java.util.Locale
 
-// Prompts (SPEC-VOICE §3.3). Languages are named in English, which the model follows best.
+// Prompts (SPEC §6.3). Languages are named in English, which the model follows best.
 
 const val SPEECH_SYSTEM_INSTRUCTION =
     "You are a speech translation engine. Follow the requested output format exactly. Never add explanations."
@@ -125,7 +125,7 @@ private val SPANISH_WORDS = setOf(
     "más", "pero", "muy", "está", "aquí", "eso", "esto", "yo", "tú", "favor", "dónde", "qué", "cómo",
 )
 
-/** Rough "how Spanish does this look" score: Spanish stop-words plus ñ/¿/¡. Cosmetic only (§3.3 C). */
+/** Rough "how Spanish does this look" score: Spanish stop-words plus ñ/¿/¡. Cosmetic only (§6.3 C). */
 fun spanishScore(text: String): Int {
     val words = text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
     return words.count { it in SPANISH_WORDS } + text.count { it in "ñÑ¿¡" }

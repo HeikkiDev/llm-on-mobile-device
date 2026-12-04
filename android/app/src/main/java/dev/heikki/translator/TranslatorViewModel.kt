@@ -76,7 +76,7 @@ data class Turn(
     val typed: Boolean = false,
 )
 
-/** What the app is doing right now; only one turn at a time (SPEC-VOICE §5.2). */
+/** What the app is doing right now; only one turn at a time (SPEC §8.2). */
 sealed interface Activity {
     data object Idle : Activity
     data class Listening(val side: Side, val level: Float = 0f, val elapsedMs: Int = 0, val detecting: Boolean = false) : Activity
@@ -136,7 +136,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private val recorder = AudioRecorder()
     private val speaker = Speaker(app) { refreshDevice() }
     private var nextTurnId = 1L
-    /** Kept in memory only, for "Reintentar"; replaced by the next turn (§5.2). */
+    /** Kept in memory only, for "Reintentar"; replaced by the next turn (§8.2). */
     private var lastRequest: Request? = null
 
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -259,7 +259,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Turns ----
 
-    /** A tap on "Hablo yo" / "Habla él" (or the detection mic): start, stop, or barge in (§4.1, §5.2). */
+    /** A tap on "Hablo yo" / "Habla él" (or the detection mic): start, stop, or barge in (§7.1, §8.2). */
     fun onMic(side: Side, detecting: Boolean = false) {
         when (val activity = _state.value.activity) {
             is Activity.Listening -> if (activity.side == side) recorder.requestStop()
@@ -316,7 +316,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             else -> {
                 setCoworker(language)
                 _state.update { it.copy(detectSheet = null, confirmLanguage = language) }
-                // The same clip becomes the first bubble, so detection costs no extra turn (§5.3).
+                // The same clip becomes the first bubble, so detection costs no extra turn (§8.3).
                 translateAudio(Side.Coworker, wav)
             }
         }
@@ -334,7 +334,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Writing mode (§3.3 C): one prompt for both directions; the bubble side is guessed afterwards. */
+    /** Writing mode (§6.3 C): one prompt for both directions; the bubble side is guessed afterwards. */
     fun translateText(input: String) {
         val text = input.trim()
         val s = _state.value
@@ -566,7 +566,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-/** Spanish is a candidate too, so the user speaking by mistake is recognised (§5.3). */
+/** Spanish is a candidate too, so the user speaking by mistake is recognised (§8.3). */
 private val DETECTION_CANDIDATES = Languages.all + Languages.spanish
 
 private fun isLowRam(app: Application): Boolean {
