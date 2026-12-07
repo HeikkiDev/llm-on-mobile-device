@@ -22,6 +22,18 @@ struct LanguagesTests {
         #expect(Languages.search("xyz").isEmpty)
     }
 
+    @Test func englishUINamesAreUniqueAndSorted() {
+        #expect(Set(Languages.all.map(\.englishLabel)).count == Languages.all.count)
+        #expect(Set(Languages.all.map(\.spanishName)).count == Languages.all.count)
+        #expect(Languages.byCode("pa-Arab")!.displayName(english: true) == "Punjabi (Pakistan)")
+        #expect(Languages.byCode("pa-Arab")!.displayName(english: false) == "Panyabí (Pakistán)")
+        // The prompt name stays the plain English name the model knows (SPEC §6).
+        #expect(Languages.byCode("pa-Arab")!.englishName == "Punjabi")
+        #expect(Languages.search("", english: true) == Languages.alphabeticalEnglish)
+        #expect(Languages.search("", english: true).first?.englishLabel == "Albanian")
+        #expect(Languages.search("punjabi", english: true).map(\.code) == ["pa", "pa-Arab"])
+    }
+
     @Test func recentsAreDedupedCappedAndMostRecentFirst() {
         var recents: [String] = []
         for code in ["ur", "hi", "ar", "ro", "en", "fr", "hi"] { recents = Languages.pushRecent(recents, code) }

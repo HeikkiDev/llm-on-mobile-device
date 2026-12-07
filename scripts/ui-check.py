@@ -28,6 +28,9 @@ Local only, never in CI. Needs a booted simulator/emulator with the model alread
 the app itself: this script never downloads the model (AGENTS.md). Tools: iOS uses xcodebuild,
 simctl and AXe; Android uses adb (ANDROID_SERIAL picks the device) and Gradle.
 Pick the simulator with SIM_UDID (default: the first booted iPhone).
+The app follows the system language (Spanish default, English); the scenarios match Spanish labels,
+so this script pins the app to Spanish (iOS: -AppleLanguages launch argument; Android: per-app
+language, `cmd locale set-app-locales`, which stays set until changed in Settings or with `--locales ""`).
 """
 import contextlib
 import json
@@ -117,7 +120,7 @@ class Ios:
 
     def relaunch(self):
         self.stop()
-        run(["xcrun", "simctl", "launch", self.udid, APP_ID])
+        run(["xcrun", "simctl", "launch", self.udid, APP_ID, "-AppleLanguages", "(es)", "-AppleLocale", "es_ES"])
 
     def _support(self):
         return Path(run(["xcrun", "simctl", "get_app_container", self.udid, APP_ID, "data"]).strip()) / "Library/Application Support"
@@ -208,6 +211,7 @@ class Android:
 
     def prepare(self):
         self.adb("get-state")
+        self.adb("shell", "cmd", "locale", "set-app-locales", APP_ID, "--locales", "es")
 
     def stop(self):
         self.adb("shell", "am", "force-stop", APP_ID)

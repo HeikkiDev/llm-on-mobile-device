@@ -6,7 +6,7 @@ On first use the app downloads the model once from Hugging Face (pinned commit U
 Two native apps in this repo: `android/` (Kotlin + Jetpack Compose) and `ios/` (Swift + SwiftUI).
 
 **Source of truth:** [`SPEC.md`](SPEC.md). Read it fully before coding. Follow its milestones (W0–W5) in order.
-App/bundle ID and Android code package: `dev.heikki.translator`. UI strings are Spanish only.
+App/bundle ID and Android code package: `dev.heikki.translator`. UI strings: Spanish (default) + English, picked from the system language (no in-app picker); Android `res/values{,-en}/strings.xml`, iOS `Localizable.xcstrings`. Add every new UI string in both languages.
 
 **Hard constraints**
 - Network is used ONLY for the one-time model download, and all network code lives in one file per platform (`ModelDownloader.kt` / `ModelDownloader.swift`). Translation is 100% local and must work in airplane mode. No analytics, telemetry, SDKs or any other network call.

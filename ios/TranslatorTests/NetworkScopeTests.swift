@@ -51,9 +51,12 @@ struct NetworkScopeTests {
 
 struct DownloaderTests {
     @Test func serverErrorsAskToTryLater() {
-        #expect(httpErrorMessage(503) == "El servidor del modelo no está disponible. Prueba más tarde (HTTP 503).")
+        // The text follows the simulator's language (Spanish or English), so check the shape, not the words.
+        #expect(httpErrorMessage(503).contains("(HTTP 503)"))
         #expect(httpErrorMessage(404).contains("HTTP 404"))
-        #expect(httpErrorMessage(400) == "La descarga ha fallado (HTTP 400).")
+        #expect(httpErrorMessage(400).contains("(HTTP 400)"))
+        #expect(httpErrorMessage(503).replacing("503", with: "") == httpErrorMessage(404).replacing("404", with: ""))
+        #expect(httpErrorMessage(503).replacing("503", with: "") != httpErrorMessage(400).replacing("400", with: ""))
     }
 
     @Test func freeSpaceCountsOnlyWhatIsLeftToDownload() {
