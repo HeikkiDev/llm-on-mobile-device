@@ -4,10 +4,10 @@ import Observation
 import UIKit
 
 let maxInputChars = 1000
-let lowRamWarning = String(localized: "Este modelo está recomendado para móviles con 8 GB de RAM o más.")
-let notUnderstood = String(localized: "No he entendido, repite más despacio")
-let nothingHeard = String(localized: "No he oído nada")
-let spanishDetected = String(localized: "Eso parece español. Pídele a tu compañero que diga una frase.")
+var lowRamWarning: String { String(localized: "Este modelo está recomendado para móviles con 8 GB de RAM o más.", bundle: .ui) }
+var notUnderstood: String { String(localized: "No he entendido, repite más despacio", bundle: .ui) }
+var nothingHeard: String { String(localized: "No he oído nada", bundle: .ui) }
+var spanishDetected: String { String(localized: "Eso parece español. Pídele a tu compañero que diga una frase.", bundle: .ui) }
 private let maxNumTokens = 4096
 private let lowRamBytes: UInt64 = 7_500_000_000
 private let coworkerSpeechRate: Float = 0.9
@@ -171,7 +171,7 @@ final class TranslatorModel {
                 _ = try await loadedEngine()
                 status = .ready
             } catch {
-                status = .error(String(localized: "No se ha podido cargar el modelo."), loadFailed: true)
+                status = .error(String(localized: "No se ha podido cargar el modelo.", bundle: .ui), loadFailed: true)
             }
         }
     }
@@ -373,7 +373,7 @@ final class TranslatorModel {
             activity = .idle
             return
         } catch {
-            updateTurn(id) { $0.done = true; $0.error = String(localized: "No se ha podido traducir.") }
+            updateTurn(id) { $0.done = true; $0.error = String(localized: "No se ha podido traducir.", bundle: .ui) }
             activity = .idle
             return
         }

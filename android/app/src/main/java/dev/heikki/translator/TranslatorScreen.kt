@@ -148,6 +148,12 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
                     }
                 },
                 actions = {
+                    val english = booleanResource(R.bool.english_ui)
+                    val switchLanguage = stringResource(R.string.switch_ui_language)
+                    TextButton(
+                        onClick = { (context as? android.app.Activity)?.let { UiLanguage.set(it, english = !english) } },
+                        modifier = Modifier.semantics { contentDescription = switchLanguage },
+                    ) { Text(stringResource(R.string.switch_ui_language_short), fontWeight = FontWeight.Bold) }
                     if (conversation) {
                         val detect = stringResource(R.string.detect_language)
                         IconButton(

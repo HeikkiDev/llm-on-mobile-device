@@ -10,6 +10,9 @@
 
     <!-- Top bar and language -->
     <string name="detect_language">Detectar idioma</string>
+    <!-- In-app UI language switch (top bar): shows the language it switches to. -->
+    <string name="switch_ui_language_short">EN</string>
+    <string name="switch_ui_language">Cambiar la app a inglés</string>
     <string name="coworker_chip">Compañero: %1$s · %2$s</string>
     <string name="coworker_chip_description">Idioma del compañero: %1$s. Cambiar</string>
     <string name="choose_language_title">¿Qué idioma habla tu compañero?</string>
