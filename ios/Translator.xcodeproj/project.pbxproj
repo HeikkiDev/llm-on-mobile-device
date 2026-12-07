@@ -261,6 +261,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_CFBundleDisplayName = "Traductor Offline";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Para escuchar lo que dices y traducirlo. El audio nunca sale del teléfono.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -284,6 +285,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				INFOPLIST_KEY_CFBundleDisplayName = "Traductor Offline";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Para escuchar lo que dices y traducirlo. El audio nunca sale del teléfono.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
