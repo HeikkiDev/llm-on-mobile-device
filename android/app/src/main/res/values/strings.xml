@@ -1,4 +1,110 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!-- Spanish: the default UI language. values-en/ holds the English translation; any other system language falls back to this file. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="app_name">Traductor Offline</string>
+    <!-- Picks the language names shown in the UI (Language.spanishName / englishLabel). -->
+    <bool name="english_ui">false</bool>
+
+    <string name="low_ram_warning">Este modelo está recomendado para móviles con 8 GB de RAM o más.</string>
+    <string name="about">Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono y se borra al instante.</string>
+
+    <!-- Top bar and language -->
+    <string name="detect_language">Detectar idioma</string>
+    <string name="coworker_chip">Compañero: %1$s · %2$s</string>
+    <string name="coworker_chip_description">Idioma del compañero: %1$s. Cambiar</string>
+    <string name="choose_language_title">¿Qué idioma habla tu compañero?</string>
+    <string name="let_coworker_speak">🎤 Que hable él</string>
+    <string name="search_list_icon">🔍 Buscar en la lista</string>
+    <string name="search_list">Buscar en la lista</string>
+    <string name="coworker_language">Idioma del compañero</string>
+    <string name="search_language">Buscar idioma</string>
+    <string name="section_related">Parecidos</string>
+    <string name="section_recent">Recientes</string>
+    <string name="section_all">Todos</string>
+    <string name="no_language_found">No hay ningún idioma con ese nombre</string>
+    <string name="install_voices_hint">🔇 = sin voz en este teléfono. Instalar voces</string>
+    <string name="no_voice_suffix">, sin voz</string>
+
+    <!-- Microphone permission -->
+    <string name="mic_permission_title">Falta permiso de micrófono</string>
+    <string name="mic_permission_text">Para traducir lo que se dice, la app necesita el micrófono. El audio nunca sale del teléfono.</string>
+    <string name="open_settings">Abrir ajustes</string>
+    <string name="close">Cerrar</string>
+
+    <!-- Conversation -->
+    <string name="correct_question">¿Correcto?</string>
+    <string name="yes">Sí</string>
+    <string name="change">Cambiar</string>
+    <string name="spanish_voice_missing">Falta la voz española en el teléfono.</string>
+    <string name="voice_missing">Falta la voz de %1$s en el teléfono.</string>
+    <string name="install">Instalar</string>
+    <string name="raise_volume">Sube el volumen 🔊</string>
+    <string name="ok">Vale</string>
+    <string name="conversation_empty">Toca un botón y habla. La traducción se dice en voz alta.</string>
+    <string name="i_speak">HABLO YO</string>
+    <string name="coworker_speaks">HABLA ÉL</string>
+    <string name="write">Escribir</string>
+    <string name="new_conversation">Nueva</string>
+    <string name="new_conversation_title">¿Empezar una conversación nueva?</string>
+    <string name="new_conversation_text">Se borra lo que hay en la pantalla.</string>
+    <string name="cancel">Cancelar</string>
+    <string name="listening">Escuchando…</string>
+    <string name="finish_sentence">Termina la frase…</string>
+    <string name="tap_to_finish">toca para terminar</string>
+    <string name="translating">Traduciendo…</string>
+    <string name="translating_description">Traduciendo</string>
+    <string name="speaking">Hablando…</string>
+    <string name="tap_to_stop">toca para parar</string>
+    <string name="me">Yo</string>
+    <string name="coworker">Compañero</string>
+    <string name="retry">Reintentar</string>
+    <string name="show_screen">Enséñale la pantalla 👀</string>
+    <string name="show">Mostrar</string>
+    <string name="stop_voice">Parar la voz</string>
+    <string name="repeat_aloud">Repetir en voz alta</string>
+
+    <!-- Writing -->
+    <string name="write_field_label">En español o en %1$s</string>
+    <string name="translate">Traducir</string>
+
+    <!-- Detection -->
+    <string name="detecting_language">Detectando idioma…</string>
+    <string name="not_recognized">No lo he reconocido</string>
+    <string name="try_again">Probar otra vez</string>
+    <string name="ask_for_sentence">Pídele que diga una frase en su idioma</string>
+    <string name="finish">Terminar</string>
+    <string name="listen">Escuchar</string>
+    <string name="listening_tap_to_finish">Escuchando… toca para terminar</string>
+
+    <!-- Model download -->
+    <string name="loading_model">Cargando el modelo…</string>
+    <string name="download_title">Descarga el modelo de idiomas</string>
+    <string name="download_text">Para traducir sin internet, la app necesita descargar un modelo de idiomas una sola vez (%1$s). Después funciona sin conexión.</string>
+    <string name="download_hint">Mejor con wifi. Espacio libre necesario: unos %1$s. Se descarga de Hugging Face.</string>
+    <string name="resume_download">Continuar (%1$s de %2$s)</string>
+    <string name="download">Descargar</string>
+    <string name="download_progress">%1$s de %2$s</string>
+    <string name="keep_app_open">Deja la app abierta hasta que termine la descarga.</string>
+    <string name="verifying_download">Comprobando la descarga…</string>
+    <string name="delete_and_download">Borrar y descargar de nuevo</string>
+    <string name="cellular_title">¿Usar datos móviles?</string>
+    <string name="cellular_text">Son %1$s de descarga. ¿Usar datos móviles?</string>
+    <string name="download_anyway">Descargar igualmente</string>
+    <string name="wait_for_wifi">Esperar al wifi</string>
+
+    <!-- Messages and errors -->
+    <string name="not_understood">No he entendido, repite más despacio</string>
+    <string name="nothing_heard">No he oído nada</string>
+    <string name="spanish_detected">Eso parece español. Pídele a tu compañero que diga una frase.</string>
+    <string name="mic_unavailable">No se puede usar el micrófono.</string>
+    <string name="translation_failed">No se ha podido traducir.</string>
+    <string name="model_load_failed">No se ha podido cargar el modelo.</string>
+    <string name="download_failed">La descarga ha fallado. Vuelve a intentarlo.</string>
+    <string name="no_connection">Sin conexión. Revisa internet y vuelve a intentarlo.</string>
+    <string name="download_corrupted">La descarga está dañada. Vuelve a intentarlo.</string>
+    <string name="storage_error">No se ha podido guardar el modelo. Libera espacio y vuelve a intentarlo.</string>
+    <string name="not_enough_space">No hay espacio suficiente. Libera unos %1$s y vuelve a intentarlo.</string>
+    <string name="save_failed">No se ha podido guardar el modelo. Vuelve a intentarlo.</string>
+    <string name="server_unavailable">El servidor del modelo no está disponible. Prueba más tarde (HTTP %1$d).</string>
+    <string name="http_error">La descarga ha fallado (HTTP %1$d).</string>
 </resources>

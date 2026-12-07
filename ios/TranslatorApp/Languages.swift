@@ -3,6 +3,7 @@ import Foundation
 /// `englishName` is what the prompts use. `scriptHint` is appended to prompts when the language has
 /// more than one common script. `voiceLocale` is requested from the system voices; nil = no voice.
 /// `fallbackVoice` is the code of a language whose voice reads this one's text when it has no voice of its own.
+/// `spanishName` / `englishLabel` are shown in the Spanish / English UI; `englishLabel` defaults to `englishName`.
 struct Language: Hashable, Identifiable, Sendable {
     let code: String
     let spanishName: String
@@ -11,9 +12,10 @@ struct Language: Hashable, Identifiable, Sendable {
     let voiceLocale: String?
     let scriptHint: String?
     let fallbackVoice: String?
+    let englishLabel: String
 
     init(_ code: String, _ spanishName: String, _ englishName: String, _ nativeName: String,
-         _ voiceLocale: String?, _ scriptHint: String? = nil, fallbackVoice: String? = nil) {
+         _ voiceLocale: String?, _ scriptHint: String? = nil, fallbackVoice: String? = nil, englishUIName: String? = nil) {
         self.code = code
         self.spanishName = spanishName
         self.englishName = englishName
@@ -21,9 +23,15 @@ struct Language: Hashable, Identifiable, Sendable {
         self.voiceLocale = voiceLocale
         self.scriptHint = scriptHint
         self.fallbackVoice = fallbackVoice
+        self.englishLabel = englishUIName ?? englishName
     }
 
     var id: String { code }
+
+    func displayName(english: Bool) -> String { english ? englishLabel : spanishName }
+
+    /// The name in the UI language (Spanish, or English when the app runs in English).
+    var uiName: String { displayName(english: Languages.englishUI) }
 
     /// How well a system voice tagged `voiceLanguage` (e.g. "ur-PK") fits: nil = it can't speak this
     /// language, 1 = same region, 0 = same language, other region.
@@ -53,14 +61,15 @@ enum Languages {
         Language("pa-Arab", "Panyabí (Pakistán)", "Punjabi", "پنجابی", "pa-PK",
                  "Write Punjabi in Shahmukhi (Perso-Arabic) script, as used in Pakistan.",
                  // No pa-PK voice exists; the Urdu voice reads Shahmukhi (same script) with an Urdu accent.
-                 fallbackVoice: "ur"),
-        Language("pa", "Panyabí (India)", "Punjabi", "ਪੰਜਾਬੀ", "pa-IN", "Write Punjabi in Gurmukhi script."),
+                 fallbackVoice: "ur", englishUIName: "Punjabi (Pakistan)"),
+        Language("pa", "Panyabí (India)", "Punjabi", "ਪੰਜਾਬੀ", "pa-IN", "Write Punjabi in Gurmukhi script.",
+                 englishUIName: "Punjabi (India)"),
         Language("ps", "Pastún", "Pashto", "پښتو", "ps-AF"),
         Language("sd", "Sindi", "Sindhi", "سنڌي", "sd-PK", "Write Sindhi in Arabic script."),
         Language("hi", "Hindi", "Hindi", "हिन्दी", "hi-IN"),
         Language("bn", "Bengalí", "Bengali", "বাংলা", "bn-BD"),
         Language("ne", "Nepalí", "Nepali", "नेपाली", "ne-NP"),
-        Language("fa", "Persa / Dari", "Persian", "فارسی", "fa-IR"),
+        Language("fa", "Persa / Dari", "Persian", "فارسی", "fa-IR", englishUIName: "Persian / Dari"),
         Language("ar", "Árabe", "Arabic", "العربية", "ar-SA", "Use Modern Standard Arabic."),
         Language("ary", "Árabe marroquí (dariya)", "Moroccan Arabic (Darija)", "الدارجة", "ar-MA"),
         Language("wo", "Wolof", "Wolof", "Wolof", nil),
@@ -89,7 +98,7 @@ enum Languages {
         Language("vi", "Vietnamita", "Vietnamese", "Tiếng Việt", "vi-VN"),
         Language("th", "Tailandés", "Thai", "ไทย", "th-TH"),
         Language("id", "Indonesio", "Indonesian", "Bahasa Indonesia", "id-ID"),
-        Language("tl", "Filipino (tagalo)", "Filipino", "Filipino", "fil-PH"),
+        Language("tl", "Filipino (tagalo)", "Filipino", "Filipino", "fil-PH", englishUIName: "Filipino (Tagalog)"),
     ]
 
     static let maxRecents = 5
@@ -98,15 +107,24 @@ enum Languages {
         all.first { $0.code == code }
     }
 
+    /// The app runs in English (the system language is English); otherwise in Spanish, the default.
+    /// Same choice as the string catalog's, since both come from the bundle's localizations.
+    static let englishUI = Bundle.main.preferredLocalizations.first == "en"
+
     /// Alphabetical by Spanish name, accent-insensitive.
     static let alphabetical: [Language] = all.sorted { fold($0.spanishName) < fold($1.spanishName) }
 
-    /// Case- and accent-insensitive match on Spanish, English or native name, or exact code.
-    static func search(_ query: String) -> [Language] {
+    /// Alphabetical by English UI name, for the English UI.
+    static let alphabeticalEnglish: [Language] = all.sorted { fold($0.englishLabel) < fold($1.englishLabel) }
+
+    /// Case- and accent-insensitive match on Spanish, English or native name, or exact code;
+    /// sorted by the name the UI shows (`english` = English UI).
+    static func search(_ query: String, english: Bool = false) -> [Language] {
         let q = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        if q.isEmpty { return alphabetical }
-        return alphabetical.filter {
-            fold($0.spanishName).contains(q) || fold($0.englishName).contains(q) ||
+        let sorted = english ? alphabeticalEnglish : alphabetical
+        if q.isEmpty { return sorted }
+        return sorted.filter {
+            fold($0.spanishName).contains(q) || fold($0.englishLabel).contains(q) ||
                 fold($0.nativeName).contains(q) || $0.code.lowercased() == q
         }
     }

@@ -25,20 +25,20 @@ enum DownloadError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .noConnection: "Sin conexión. Revisa internet y vuelve a intentarlo."
-        case .expensiveNetwork: "Esperando al wifi."
-        case .notEnoughSpace(let needed): "No hay espacio suficiente. Libera unos \(formatGB(needed)) y vuelve a intentarlo."
+        case .noConnection: String(localized: "Sin conexión. Revisa internet y vuelve a intentarlo.")
+        case .expensiveNetwork: String(localized: "Esperando al wifi.")
+        case .notEnoughSpace(let needed): String(localized: "No hay espacio suficiente. Libera unos \(formatGB(needed)) y vuelve a intentarlo.")
         case .http(let code): httpErrorMessage(code)
-        case .corrupted: "La descarga está dañada. Vuelve a intentarlo."
-        case .saveFailed: "No se ha podido guardar el modelo. Libera espacio y vuelve a intentarlo."
+        case .corrupted: String(localized: "La descarga está dañada. Vuelve a intentarlo.")
+        case .saveFailed: String(localized: "No se ha podido guardar el modelo. Libera espacio y vuelve a intentarlo.")
         }
     }
 }
 
 func httpErrorMessage(_ code: Int) -> String {
     switch code {
-    case 403, 404, 410, 429, 500...599: "El servidor del modelo no está disponible. Prueba más tarde (HTTP \(code))."
-    default: "La descarga ha fallado (HTTP \(code))."
+    case 403, 404, 410, 429, 500...599: String(localized: "El servidor del modelo no está disponible. Prueba más tarde (HTTP \(code)).")
+    default: String(localized: "La descarga ha fallado (HTTP \(code)).")
     }
 }
 

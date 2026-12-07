@@ -114,7 +114,7 @@ class AudioRecorder {
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
             maxOf(minBuffer, FRAME_SAMPLES * 2 * 4),
         )
-        check(record.state == AudioRecord.STATE_INITIALIZED) { "No se puede usar el micrófono." }
+        check(record.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord not initialized" }
         val all = ShortArray(SAMPLE_RATE * MAX_RECORDING_MS / 1000)
         var total = 0
         val gate = SpeechGate()
@@ -126,7 +126,7 @@ class AudioRecorder {
                 var filled = 0
                 while (filled < FRAME_SAMPLES) {
                     val n = record.read(frame, filled, FRAME_SAMPLES - filled)
-                    check(n >= 0) { "Error del micrófono ($n)." }
+                    check(n >= 0) { "AudioRecord.read error $n" }
                     filled += n
                 }
                 val count = minOf(FRAME_SAMPLES, all.size - total)
