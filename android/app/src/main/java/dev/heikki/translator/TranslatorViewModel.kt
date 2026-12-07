@@ -41,7 +41,7 @@ const val MAX_INPUT_CHARS = 1000
 const val WARN_RECORDING_MS = 25_000
 private const val COWORKER_SPEECH_RATE = 0.9f
 private const val LOW_VOLUME = 0.4f
-private const val PREFS = "settings"
+internal const val PREFS = "settings"
 private const val PREF_COWORKER = "coworker"
 private const val PREF_RECENTS = "recents"
 
@@ -138,8 +138,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** UI text in the system language (res/values = Spanish, res/values-en = English). */
-    private fun text(@StringRes id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+    /** UI text in the UI language (res/values = Spanish, res/values-en = English): system language or in-app switch. */
+    private fun text(@StringRes id: Int, vararg args: Any): String =
+        UiLanguage.wrap(getApplication<Application>()).getString(id, *args)
 
     private val _state = MutableStateFlow(
         UiState(

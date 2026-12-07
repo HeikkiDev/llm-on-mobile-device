@@ -71,6 +71,16 @@
         }
       }
     },
+    "Cambiar la app a inglés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch the app to Spanish"
+          }
+        }
+      }
+    },
     "Cancelar" : {
       "localizations" : {
         "en" : {
@@ -197,6 +207,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detect language"
+          }
+        }
+      }
+    },
+    "EN" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ES"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EN"
           }
         }
       }

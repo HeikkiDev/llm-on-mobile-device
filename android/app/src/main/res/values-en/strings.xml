@@ -8,6 +8,8 @@
     <string name="about">Runs Google\'s Gemma 4 E2B (Apache-2.0 license) inside this phone. Audio is processed on the phone and deleted right away.</string>
 
     <string name="detect_language">Detect language</string>
+    <string name="switch_ui_language_short">ES</string>
+    <string name="switch_ui_language">Switch the app to Spanish</string>
     <string name="coworker_chip">Coworker: %1$s · %2$s</string>
     <string name="coworker_chip_description">Coworker\'s language: %1$s. Change</string>
     <string name="choose_language_title">Which language does your coworker speak?</string>

@@ -107,9 +107,8 @@ enum Languages {
         all.first { $0.code == code }
     }
 
-    /// The app runs in English (the system language is English); otherwise in Spanish, the default.
-    /// Same choice as the string catalog's, since both come from the bundle's localizations.
-    static let englishUI = Bundle.main.preferredLocalizations.first == "en"
+    /// The app runs in English or Spanish (see UILanguage).
+    static var englishUI: Bool { UILanguage.english }
 
     /// Alphabetical by Spanish name, accent-insensitive.
     static let alphabetical: [Language] = all.sorted { fold($0.spanishName) < fold($1.spanishName) }
@@ -167,4 +166,28 @@ enum Languages {
     static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
+}
+
+/// UI language: from the system language at first (English → English, anything else → Spanish, like the
+/// string catalog), then switchable in the app. The choice is stored, and text is looked up in its .lproj.
+enum UILanguage {
+    static let key = "uiLanguage"
+    static let systemEnglish = Bundle.main.preferredLocalizations.first == "en"
+
+    /// "en", "es", or "" (follow the system).
+    static var override: String { UserDefaults.standard.string(forKey: key) ?? "" }
+    static var english: Bool { override.isEmpty ? systemEnglish : override == "en" }
+    static var code: String { english ? "en" : "es" }
+
+    // es.lproj exists only because the catalog's "EN" key has an explicit Spanish value; every other key is
+    // missing there, so lookups return the key, which is the Spanish source text.
+    private static let bundles: [String: Bundle] = Dictionary(uniqueKeysWithValues: ["en", "es"].map { code in
+        (code, Bundle.main.path(forResource: code, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main)
+    })
+    static var bundle: Bundle { override.isEmpty ? .main : bundles[code] ?? .main }
+}
+
+extension Bundle {
+    /// Where UI strings are looked up: `String(localized: "…", bundle: .ui)`.
+    static var ui: Bundle { UILanguage.bundle }
 }
