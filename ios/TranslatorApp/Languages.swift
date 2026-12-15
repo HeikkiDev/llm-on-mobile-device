@@ -53,8 +53,16 @@ private func splitTag(_ tag: String) -> (language: String, region: String) {
 }
 
 enum Languages {
-    /// The user's language. Fixed; not in the coworker list.
     static let spanish = Language("es", "Español", "Spanish", "Español", "es-ES")
+    static let english = Language("en", "Inglés", "English", "English", "en-GB")
+
+    /// The user's language follows the UI language (ES/EN button): it is spoken and typed on the user's side.
+    static func user(englishUI: Bool) -> Language { englishUI ? english : spanish }
+
+    /// The user's language right now.
+    static var user: Language { user(englishUI: englishUI) }
+
+    /// Every language the app knows, the user's two included. The picker hides the user's current one.
 
     static let all: [Language] = [
         Language("ur", "Urdu", "Urdu", "اردو", "ur-PK"),
@@ -78,7 +86,7 @@ enum Languages {
         Language("sw", "Suajili", "Swahili", "Kiswahili", "sw-KE"),
         Language("am", "Amárico", "Amharic", "አማርኛ", "am-ET"),
         Language("fr", "Francés", "French", "Français", "fr-FR"),
-        Language("en", "Inglés", "English", "English", "en-GB"),
+        english,
         Language("ro", "Rumano", "Romanian", "Română", "ro-RO"),
         Language("bg", "Búlgaro", "Bulgarian", "Български", "bg-BG"),
         Language("uk", "Ucraniano", "Ukrainian", "Українська", "uk-UA"),
@@ -99,6 +107,7 @@ enum Languages {
         Language("th", "Tailandés", "Thai", "ไทย", "th-TH"),
         Language("id", "Indonesio", "Indonesian", "Bahasa Indonesia", "id-ID"),
         Language("tl", "Filipino (tagalo)", "Filipino", "Filipino", "fil-PH", englishUIName: "Filipino (Tagalog)"),
+        spanish,
     ]
 
     static let maxRecents = 5
@@ -116,11 +125,12 @@ enum Languages {
     /// Alphabetical by English UI name, for the English UI.
     static let alphabeticalEnglish: [Language] = all.sorted { fold($0.englishLabel) < fold($1.englishLabel) }
 
-    /// Case- and accent-insensitive match on Spanish, English or native name, or exact code;
-    /// sorted by the name the UI shows (`english` = English UI).
+    /// Partner languages: case- and accent-insensitive match on Spanish, English or native name, or exact code;
+    /// sorted by the name the UI shows (`english` = English UI). The user's own language is left out.
     static func search(_ query: String, english: Bool = false) -> [Language] {
         let q = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        let sorted = english ? alphabeticalEnglish : alphabetical
+        let own = user(englishUI: english)
+        let sorted = (english ? alphabeticalEnglish : alphabetical).filter { $0 != own }
         if q.isEmpty { return sorted }
         return sorted.filter {
             fold($0.spanishName).contains(q) || fold($0.englishLabel).contains(q) ||

@@ -9,7 +9,7 @@ class LanguagesTest {
     @Test
     fun entriesAreCompleteAndUnique() {
         assertEquals(Languages.all.size, Languages.all.map { it.code }.toSet().size)
-        assertFalse(Languages.all.any { it.code == "es" })
+        assertTrue(Languages.spanish in Languages.all && Languages.english in Languages.all)
         Languages.all.forEach {
             assertTrue(it.code, it.spanishName.isNotBlank() && it.englishName.isNotBlank())
             assertTrue(it.code, it.nativeName.isNotBlank())
@@ -23,7 +23,9 @@ class LanguagesTest {
         assertEquals(listOf("ps"), Languages.search("PASHTO").map { it.code })
         assertEquals(listOf("ur"), Languages.search("اردو").map { it.code })
         assertEquals(listOf("pa-Arab"), Languages.search("pa-arab").map { it.code })
-        assertEquals(Languages.alphabetical, Languages.search(""))
+        // The user's own language (the UI language) is never offered as the coworker's.
+        assertEquals(Languages.alphabetical - Languages.spanish, Languages.search(""))
+        assertTrue(Languages.search("ingles").contains(Languages.english))
         assertTrue(Languages.search("xyz").isEmpty())
     }
 
@@ -35,7 +37,8 @@ class LanguagesTest {
         assertEquals("Panyabí (Pakistán)", Languages.byCode("pa-Arab")!!.displayName(english = false))
         // The prompt name stays the plain English name the model knows (SPEC §6).
         assertEquals("Punjabi", Languages.byCode("pa-Arab")!!.englishName)
-        assertEquals(Languages.alphabeticalEnglish, Languages.search("", english = true))
+        assertEquals(Languages.alphabeticalEnglish - Languages.english, Languages.search("", english = true))
+        assertEquals(listOf("es"), Languages.search("spanish", english = true).map { it.code })
         assertEquals("Albanian", Languages.search("", english = true).first().englishLabel)
         assertEquals(listOf("pa", "pa-Arab"), Languages.search("punjabi", english = true).map { it.code })
     }
@@ -54,5 +57,11 @@ class LanguagesTest {
     fun relatedPutsLanguageFirst() {
         assertEquals(listOf("hi", "ur", "pa-Arab", "pa", "sd"), Languages.related(Languages.byCode("hi")!!).map { it.code })
         assertEquals(listOf("en"), Languages.related(Languages.byCode("en")!!).map { it.code })
+    }
+
+    @Test
+    fun userLanguageFollowsUiLanguage() {
+        assertEquals(Languages.spanish, Languages.user(englishUi = false))
+        assertEquals(Languages.english, Languages.user(englishUi = true))
     }
 }

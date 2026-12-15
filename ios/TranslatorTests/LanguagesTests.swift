@@ -5,7 +5,7 @@ import Testing
 struct LanguagesTests {
     @Test func entriesAreCompleteAndUnique() {
         #expect(Set(Languages.all.map(\.code)).count == Languages.all.count)
-        #expect(!Languages.all.contains { $0.code == "es" })
+        #expect(Languages.all.contains(Languages.spanish) && Languages.all.contains(Languages.english))
         for language in Languages.all {
             #expect(!language.spanishName.isEmpty && !language.englishName.isEmpty, "\(language.code)")
             #expect(!language.nativeName.isEmpty, "\(language.code)")
@@ -18,7 +18,9 @@ struct LanguagesTests {
         #expect(Languages.search("PASHTO").map(\.code) == ["ps"])
         #expect(Languages.search("اردو").map(\.code) == ["ur"])
         #expect(Languages.search("pa-arab").map(\.code) == ["pa-Arab"])
-        #expect(Languages.search("") == Languages.alphabetical)
+        // The user's own language (the UI language) is never offered as the coworker's.
+        #expect(Languages.search("") == Languages.alphabetical.filter { $0 != Languages.spanish })
+        #expect(Languages.search("ingles").contains(Languages.english))
         #expect(Languages.search("xyz").isEmpty)
     }
 
@@ -29,7 +31,8 @@ struct LanguagesTests {
         #expect(Languages.byCode("pa-Arab")!.displayName(english: false) == "Panyabí (Pakistán)")
         // The prompt name stays the plain English name the model knows (SPEC §6).
         #expect(Languages.byCode("pa-Arab")!.englishName == "Punjabi")
-        #expect(Languages.search("", english: true) == Languages.alphabeticalEnglish)
+        #expect(Languages.search("", english: true) == Languages.alphabeticalEnglish.filter { $0 != Languages.english })
+        #expect(Languages.search("spanish", english: true).map(\.code) == ["es"])
         #expect(Languages.search("", english: true).first?.englishLabel == "Albanian")
         #expect(Languages.search("punjabi", english: true).map(\.code) == ["pa", "pa-Arab"])
     }
@@ -50,7 +53,7 @@ struct LanguagesTests {
 
     @Test func onlyPunjabiPakistanFallsBackToUrduVoice() {
         #expect(Languages.byCode("pa-Arab")!.fallbackVoice == "ur")
-        let others = (Languages.all + [Languages.spanish]).filter { $0.code != "pa-Arab" }
+        let others = Languages.all.filter { $0.code != "pa-Arab" }
         #expect(others.allSatisfy { $0.fallbackVoice == nil })
     }
 
@@ -76,5 +79,10 @@ struct LanguagesTests {
         }
         #expect(Languages.byCode("ar")!.voiceFit("ar-SA") == 1)
         #expect(Languages.byCode("ary")!.voiceFit("ar-MA") == 1)
+    }
+
+    @Test func userLanguageFollowsUILanguage() {
+        #expect(Languages.user(englishUI: false) == Languages.spanish)
+        #expect(Languages.user(englishUI: true) == Languages.english)
     }
 }

@@ -15,7 +15,7 @@ struct PromptTests {
 
     @Test func speechPromptAddsScriptHint() {
         #expect(buildSpeechPrompt(source: punjabiPk, target: spanish).contains("Shahmukhi"))
-        #expect(buildTextSystemInstruction(punjabiPk).contains("Shahmukhi"))
+        #expect(buildTextSystemInstruction(source: spanish, target: punjabiPk).contains("Shahmukhi"))
     }
 
     @Test func detectionPromptListsCodes() {
@@ -24,10 +24,11 @@ struct PromptTests {
         #expect(prompt.contains("answer: unknown"))
     }
 
-    @Test func textInstructionIsBidirectional() {
-        let instruction = buildTextSystemInstruction(urdu)
-        #expect(instruction.contains("If the user's text is in Spanish, translate it into Urdu."))
-        #expect(instruction.contains("Otherwise, translate it into Spanish."))
+    @Test func textInstructionGoesFromUserLanguageToCoworker() {
+        let instruction = buildTextSystemInstruction(source: spanish, target: Languages.byCode("fr")!)
+        #expect(instruction.contains("Translate the user's text from Spanish into French."))
+        #expect(!instruction.contains("Otherwise"))
+        #expect(buildTextSystemInstruction(source: Languages.english, target: urdu).contains("from English into Urdu."))
     }
 
     @Test func parsesSpeechTranslationShapes() {
@@ -50,7 +51,7 @@ struct PromptTests {
     }
 
     @Test func parsesDetectedLanguage() {
-        let candidates = Languages.all + [spanish]
+        let candidates = Languages.all
         #expect(parseDetectedLanguage("ur", candidates: candidates) == urdu)
         #expect(parseDetectedLanguage(" UR.\n", candidates: candidates) == urdu)
         #expect(parseDetectedLanguage("`pa-Arab`", candidates: candidates) == punjabiPk)
@@ -74,12 +75,6 @@ struct PromptTests {
         #expect(isRunaway(String(repeating: "a", count: maxOutputChars + 1)))
         #expect(!isRunaway("Pon el cemento junto al muro y luego trae más ladrillos, por favor. Mañana empezamos a las ocho."))
         #expect(!isRunaway("short"))
-    }
-
-    @Test func guessesWhoTyped() {
-        #expect(typedByCoworker(input: "سیمنٹ کہاں رکھوں؟", output: "¿Dónde pongo el cemento?"))
-        #expect(!typedByCoworker(input: "¿Dónde está el cemento?", output: "سیمنٹ کہاں ہے؟"))
-        #expect(!typedByCoworker(input: "ok", output: "ok"))
     }
 
     @Test func cleanKeepsQuotesThatAlsoAppearInside() {

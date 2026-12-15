@@ -96,7 +96,7 @@ data class UiState(
     val detectSheet: DetectSheet? = null,
     /** Just detected; the banner asks "¿Correcto?". */
     val confirmLanguage: Language? = null,
-    /** Codes of languages (including "es") without an offline voice on this phone. */
+    /** Codes of languages (the user's included) without an offline voice on this phone. */
     val voiceless: Set<String> = emptySet(),
     /** Package of the TTS engine Speaker uses (null = phone default); its installer adds voices. */
     val voiceEngine: String? = null,
@@ -141,6 +141,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     /** UI text in the UI language (res/values = Spanish, res/values-en = English): system language or in-app switch. */
     private fun text(@StringRes id: Int, vararg args: Any): String =
         UiLanguage.wrap(getApplication<Application>()).getString(id, *args)
+
+    /** The user's language: Spanish, or English when the UI is in English (read per turn, so the ES/EN button applies at once). */
+    private fun userLanguage(): Language =
+        Languages.user(UiLanguage.wrap(getApplication<Application>()).resources.getBoolean(R.bool.english_ui))
 
     private val _state = MutableStateFlow(
         UiState(
@@ -315,7 +319,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
         when (val language = parseDetectedLanguage(raw, DETECTION_CANDIDATES)) {
             null -> _state.update { it.copy(activity = Activity.Idle, detectSheet = DetectSheet.Failed) }
-            Languages.spanish -> _state.update { it.copy(activity = Activity.Idle, message = text(R.string.spanish_detected)) }
+            userLanguage() -> _state.update { it.copy(activity = Activity.Idle, message = text(R.string.own_language_detected)) }
             else -> {
                 setCoworker(language)
                 _state.update { it.copy(detectSheet = null, confirmLanguage = language) }
@@ -327,7 +331,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun translateAudio(side: Side, wav: ByteArray) {
         val coworker = _state.value.coworker ?: return setActivity(Activity.Idle)
-        val (source, target) = if (side == Side.Me) Languages.spanish to coworker else coworker to Languages.spanish
+        val user = userLanguage()
+        val (source, target) = if (side == Side.Me) user to coworker else coworker to user
         lastRequest = Request.Audio(side, wav)
         val id = addTurn(Turn(nextTurnId++, side, source, target), Activity.Translating(side))
         val contents = Contents.of(Content.Text(buildSpeechPrompt(source, target)), Content.AudioBytes(wav))
@@ -337,7 +342,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Writing mode (§6.3 C): one prompt for both directions; the bubble side is guessed afterwards. */
+    /** Writing mode (§6.3 C): always typed by the user, from the user's language into the coworker's; spoken like a voice turn. */
     fun translateText(input: String) {
         val text = input.trim()
         val s = _state.value
@@ -346,18 +351,15 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         if (s.activity !is Activity.Idle) stopSpeaking()
         if (_state.value.activity !is Activity.Idle) return
         lastRequest = Request.Text(text)
+        val user = userLanguage()
         val id = addTurn(
-            Turn(nextTurnId++, Side.Me, Languages.spanish, coworker, transcript = text, typed = true),
+            Turn(nextTurnId++, Side.Me, user, coworker, transcript = text, typed = true),
             Activity.Translating(Side.Me),
         )
         turnJob = viewModelScope.launch {
-            runTurn(id, buildTextSystemInstruction(coworker), Contents.of(text)) { raw, _ -> text to raw.trim() }
-            val turn = _state.value.turns.firstOrNull { it.id == id } ?: return@launch
-            if (turn.done && typedByCoworker(text, turn.translation)) {
-                // Typed in the coworker's language: it belongs on his side and is spoken in Spanish.
-                updateTurn(id) { it.copy(side = Side.Coworker, source = coworker, target = Languages.spanish) }
+            runTurn(id, buildTextSystemInstruction(user, coworker), Contents.of(text)) { raw, _ ->
+                text to cleanTranslation(raw, coworker, text)
             }
-            _state.value.turns.firstOrNull { it.id == id }?.let { if (it.done) speak(it) }
         }
     }
 
@@ -414,8 +416,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             return setActivity(Activity.Idle)
         }
         updateTurn(id) { it.copy(done = true, transcript = transcript, translation = translation) }
-        val turn = _state.value.turns.first { it.id == id }
-        if (!turn.typed) speak(turn)
+        speak(_state.value.turns.first { it.id == id })
     }
 
     /** One single-shot inference on the engine thread; [onText] gets the accumulated output. */
@@ -477,7 +478,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun speak(turn: Turn) {
         refreshDevice()
-        val rate = if (turn.target == Languages.spanish) 1.0f else COWORKER_SPEECH_RATE
+        // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
+        val rate = if (turn.side == Side.Coworker) 1.0f else COWORKER_SPEECH_RATE
         val started = speaker.speak(turn.translation, turn.target, rate) {
             _state.update {
                 if (it.activity == Activity.Speaking(turn.id)) it.copy(activity = Activity.Idle, hint = turn.side.other()) else it
@@ -518,7 +520,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun refreshDeviceNow() {
         speaker.reloadVoices()
-        val voicelessLanguages = (Languages.all + Languages.spanish).filterNot { speaker.hasOfflineVoice(it) }
+        val voicelessLanguages = Languages.all.filterNot { speaker.hasOfflineVoice(it) }
         val voiceless = voicelessLanguages.map { it.code }.toSet()
         val installable = voicelessLanguages.filter { speaker.canInstallVoice(it) }.map { it.code }.toSet()
         val audio = getApplication<Application>().getSystemService(AudioManager::class.java)
@@ -569,8 +571,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-/** Spanish is a candidate too, so the user speaking by mistake is recognised (§8.3). */
-private val DETECTION_CANDIDATES = Languages.all + Languages.spanish
+/** The user's language is a candidate too, so the user speaking by mistake is recognised (§8.3). */
+private val DETECTION_CANDIDATES = Languages.all
 
 private fun isLowRam(app: Application): Boolean {
     val info = ActivityManager.MemoryInfo()

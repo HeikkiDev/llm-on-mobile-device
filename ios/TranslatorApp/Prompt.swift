@@ -27,16 +27,15 @@ func buildDetectionPrompt(_ candidates: [Language] = Languages.all) -> String {
     """
 }
 
-/// Prompt C: typed text, either direction between Spanish and the coworker's language.
-func buildTextSystemInstruction(_ coworker: Language) -> String {
+/// Prompt C: typed text, always from the user's language (`source`, the UI language) into the coworker's (`target`).
+func buildTextSystemInstruction(source: Language, target: Language) -> String {
     var instruction = """
-    You are a translation engine. If the user's text is in Spanish, translate it into \(coworker.englishName). \
-    Otherwise, translate it into Spanish.
+    You are a translation engine. Translate the user's text from \(source.englishName) into \(target.englishName).
     Rules:
     - Output ONLY the translation. No explanations, notes, quotes, labels, or the original text.
     - Keep the meaning, tone, line breaks, numbers, names and emojis.
     """
-    if let hint = coworker.scriptHint { instruction += "\n- When writing \(coworker.englishName): " + hint }
+    if let hint = target.scriptHint { instruction += "\n- When writing \(target.englishName): " + hint }
     return instruction
 }
 
@@ -130,20 +129,4 @@ func isRunaway(_ text: String) -> Bool {
     if count < 80 { return false }
     let tail = Array(text.suffix(80))
     return (1...20).contains { p in (p..<tail.count).allSatisfy { tail[$0] == tail[$0 - p] } }
-}
-
-private let spanishWords: Set<String> = [
-    "el", "la", "los", "las", "de", "que", "y", "en", "un", "una", "es", "por", "para", "con", "no", "se", "lo",
-    "más", "pero", "muy", "está", "aquí", "eso", "esto", "yo", "tú", "favor", "dónde", "qué", "cómo",
-]
-
-/// Rough "how Spanish does this look" score: Spanish stop-words plus ñ/¿/¡. Cosmetic only (§6.3 C).
-func spanishScore(_ text: String) -> Int {
-    let words = text.lowercased().split(whereSeparator: { !$0.isLetter })
-    return words.filter { spanishWords.contains(String($0)) }.count + text.filter { "ñÑ¿¡".contains($0) }.count
-}
-
-/// Typed mode: the coworker typed it when the translation looks more Spanish than the input.
-func typedByCoworker(input: String, output: String) -> Bool {
-    spanishScore(output) > spanishScore(input)
 }

@@ -42,7 +42,7 @@ Everything runs **on-device** with **Gemma 4 E2B** through **LiteRT-LM** (Google
 - **Automatic language detection** of the coworker's language from one spoken sentence, plus manual **search in a list**.
 - **Remember the coworker's language** across launches and auto-select it (plus a short "recent languages" list).
 - **Conversation view**: the current session's turns as bubbles (in memory only).
-- **UI in Spanish (default) + English, from the system language** (issue #18). English system language → English UI; any other → Spanish. A top-bar button switches the UI between Spanish and English at any time (labelled with the language it switches to: "EN" / "ES"); the choice is kept across launches. Android 13+: the system per-app language (`LocaleManager`), older Android: stored in prefs and applied to the activity and view-model contexts. iOS: stored in `UserDefaults` (`uiLanguage`); strings are looked up in that language's `.lproj` (`Bundle.ui`) and the SwiftUI environment locale; `es.lproj` exists because the catalog's "EN" key has an explicit Spanish value. Only on-screen text is localized (labels, buttons, messages, dialogs, accessibility labels, microphone permission text, language names in the picker, app name: "Offline Translator" in English); the translation direction (Spanish ⇄ coworker), the prompts (§6) and the voices stay the same. Android: `res/values/strings.xml` (Spanish) + `res/values-en/strings.xml`, `localeConfig` for the system per-app language setting. iOS: `Localizable.xcstrings` + `InfoPlist.xcstrings`, source language `es`, English translation.
+- **UI in Spanish (default) + English, from the system language** (issue #18). English system language → English UI; any other → Spanish. A top-bar button switches the UI between Spanish and English at any time (labelled with the language it switches to: "EN" / "ES"); the choice is kept across launches. Android 13+: the system per-app language (`LocaleManager`), older Android: stored in prefs and applied to the activity and view-model contexts. iOS: stored in `UserDefaults` (`uiLanguage`); strings are looked up in that language's `.lproj` (`Bundle.ui`) and the SwiftUI environment locale; `es.lproj` exists because the catalog's "EN" key has an explicit Spanish value. Only on-screen text is localized (labels, buttons, messages, dialogs, accessibility labels, microphone permission text, language names in the picker, app name: "Offline Translator" in English); the switch also sets **the user's language** (§9): Spanish UI → the user speaks and types Spanish, English UI → English; the coworker side is unchanged. The prompts (§6) take the user's language like any other. Android: `res/values/strings.xml` (Spanish) + `res/values-en/strings.xml`, `localeConfig` for the system per-app language setting. iOS: `Localizable.xcstrings` + `InfoPlist.xcstrings`, source language `es`, English translation.
 - **Network rule:** the *only* network access in the whole app is the one-time model download (§2.1), from the pinned Hugging Face URL. Recognition, translation and speech are 100 % local and must work in airplane mode once the model is installed. No analytics, telemetry, update checks, crash reporting, fonts/images from the web, cloud speech or any other network call. Once a valid model is present, the app makes **zero** network requests.
 
 ### 1.3 Non-goals
@@ -358,16 +358,16 @@ Identify the language spoken in this audio.
 Answer with ONLY one code from this list, nothing else: {CODES}.
 If the language is not in the list, answer: unknown
 ```
-`{CODES}` = all codes from §9 plus `es`; if `es` comes back, the user is told "Eso parece español. Pídele a tu compañero que diga una frase." and nothing is saved. Parser `parseDetectedLanguage(raw) -> Language?`: trim, lowercase, strip punctuation/quotes, take the first token, look it up (also accept English names). `unknown` / anything else → `null`.
+`{CODES}` = all codes from §9 (Spanish and English included); if the user's own language comes back, the user is told "Eso parece español. Pídele a tu compañero que diga una frase." ("That sounds like English…" in the English UI) and nothing is saved. Parser `parseDetectedLanguage(raw) -> Language?`: trim, lowercase, strip punctuation/quotes, take the first token, look it up (also accept English names). `unknown` / anything else → `null`.
 
-**C. Typed text (secondary mode)** — bidirectional with one prompt:
+**C. Typed text (secondary mode)** — always typed by the user, from the user's language (the UI language, §1) into the coworker's; never guessed:
 ```
-You are a translation engine. If the user's text is in Spanish, translate it into {TARGET}. Otherwise, translate it into Spanish.
+You are a translation engine. Translate the user's text from {SOURCE} into {TARGET}.
 Rules:
 - Output ONLY the translation. No explanations, notes, quotes, labels, or the original text.
 - Keep the meaning, tone, line breaks, numbers, names and emojis.
 ```
-The UI shows the result in a bubble on the side of whoever's language it ended up in (simple heuristic: the input contains the coworker's script or the model output looks Spanish; if ambiguous, the user's side). Keep this heuristic tiny; it's cosmetic.
+The result is always a user bubble ("Yo ⌨") and is spoken in the coworker's language. The writing sheet's field says which language to type in ("Escribe en español" / "Type in English").
 
 ### 6.4 Output limits
 - Recording hard cap: **30 s** (model limit). At 25 s show "Termina la frase…", at 30 s stop automatically and process.
@@ -475,7 +475,7 @@ Triggered from the "Choose language" state or the 🎤? button next to the langu
 
 ## 9. Languages
 
-The user's language is fixed: **Spanish (`es`, voice `es-ES`)**. The coworker list below is the default set; Gemma 4 claims 35+ languages out of the box and 140+ in pre-training but **Google publishes no per-language list** for text or audio, so quality marks are owner-verified in W5 and the list may be trimmed. Codes are BCP-47; `voice` is the locale requested from the TTS engine. Keep the list in one file per platform.
+The user's language follows the UI language (§1): **Spanish (`es`, voice `es-ES`)** by default, **English (`en`, voice `en-GB`)** with the English UI. Both are in the list; the picker hides the user's current one. The coworker list below is the default set; Gemma 4 claims 35+ languages out of the box and 140+ in pre-training but **Google publishes no per-language list** for text or audio, so quality marks are owner-verified in W5 and the list may be trimmed. Codes are BCP-47; `voice` is the locale requested from the TTS engine. Keep the list in one file per platform.
 
 `Language(code, spanishName, englishName /*used in prompts*/, nativeName, voiceLocale, scriptHint /*optional output-script instruction, §6.3*/)`
 
@@ -597,7 +597,6 @@ Done: the text translator base (Android A1–A5, iOS I1–I3, README D1; see the
 - **Size and RAM:** 2.6 GB on disk, ~1.7 GB peak on Android CPU plus the audio encoder; 8 GB RAM recommended. Mid/low-end phones may be slow or get killed. The user's phone RAM is unknown.
 - **Urdu/Hindi confusion** in detection (§8.3 step 6).
 - **TTS reading the Spanish translation**: Gemma may output numbers, measurements or abbreviations ("3x4 m"); acceptable for now, revisit in W5.
-- **Wrong-direction typed translations** in writing mode (prompt C) — minor, cosmetic.
 - **Hugging Face availability / link stability:** the pinned `resolve/<commit>/` URL survives re-uploads, but not deletion of the repo/commit, gating, or HF URL changes; then first-run downloads fail (installed apps keep working). Mitigation: clear "server unavailable" error; ship an update with a new URL if needed. Never cache the signed CDN URL (§2.1).
 - **Rate limits:** anonymous HF downloads are rate-limited per IP; HTTP 429 → clear message + Retry. No automatic retry loops.
 - **Storage and data cost:** ~2.8 GB free needed, 2.6 GB kept; explicit cellular confirmation.

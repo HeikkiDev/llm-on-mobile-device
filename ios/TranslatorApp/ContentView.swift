@@ -212,7 +212,7 @@ private struct ConversationView: View {
                         if let detected = model.confirmLanguage {
                             ConfirmBanner(language: detected, onChange: { onChangeLanguage(Languages.related(detected)) })
                         }
-                        if model.voiceless.contains(Languages.spanish.code) {
+                        if model.voiceless.contains(Languages.user.code) {
                             Notice(text: String(localized: "Falta la voz española en el teléfono.", bundle: .ui) + " " + installVoicesHint)
                         }
                         if model.lowVolumeNotice {
@@ -241,7 +241,7 @@ private struct ConversationView: View {
             .safeAreaInset(edge: .bottom) { controls(wideLayout: wideLayout) }
         }
         .sheet(isPresented: $writing) {
-            WritingSheet(coworker: coworker) { text in
+            WritingSheet { text in
                 model.translateText(text)
                 writing = false
             }
@@ -580,15 +580,12 @@ private struct ShowFullScreen: View {
 
 private struct WritingSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let coworker: Language
     let onTranslate: (String) -> Void
     @State private var text = ""
 
     var body: some View {
         let tooLong = text.count > maxInputChars
-        // Spanish writes language names in lower case ("en urdu"); English capitalises them.
-        let name = Languages.englishUI ? coworker.uiName : coworker.uiName.lowercased()
-        let title = String(localized: "En español o en \(name)", bundle: .ui)
+        let title = String(localized: "Escribe en español", bundle: .ui)
         NavigationStack {
             VStack(alignment: .trailing, spacing: 12) {
                 TextEditor(text: $text)
@@ -681,13 +678,16 @@ private struct LanguagePicker: View {
     var body: some View {
         let results = Languages.search(query, english: Languages.englishUI)
         let browsing = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        // The user's own language is never the coworker's (it may sit in recents from before an ES/EN switch).
+        let relatedOthers = related.filter { $0 != Languages.user }
+        let recents = model.recents.filter { $0 != Languages.user }
         NavigationStack {
             List {
-                if browsing && !related.isEmpty {
-                    Section("Parecidos") { ForEach(related) { row($0) } }
+                if browsing && !relatedOthers.isEmpty {
+                    Section("Parecidos") { ForEach(relatedOthers) { row($0) } }
                 }
-                if browsing && !model.recents.isEmpty {
-                    Section("Recientes") { ForEach(model.recents) { row($0) } }
+                if browsing && !recents.isEmpty {
+                    Section("Recientes") { ForEach(recents) { row($0) } }
                 }
                 if browsing {
                     Section("Todos") { ForEach(results) { row($0) } }
