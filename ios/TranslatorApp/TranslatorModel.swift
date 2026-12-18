@@ -487,8 +487,8 @@ final class TranslatorModel {
     /// On launch, on returning to the app and before each turn: installed voices and volume may have changed.
     func refreshDevice() {
         AudioRecorder.configureSession()
-        voiceless = speaker.voiceless(Languages.all)
         lowVolumeNotice = AudioRecorder.outputVolume < lowVolume
+        Task { voiceless = await Speaker.voiceless(Languages.all) }
     }
 
     private func nextId() -> Int {

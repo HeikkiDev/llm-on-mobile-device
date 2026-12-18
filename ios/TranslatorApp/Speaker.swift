@@ -15,12 +15,12 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
 
     /// The best installed voice for `language`, else for its `fallbackVoice` language (Urdu for
     /// Punjabi-Pakistan), or nil. Read fresh each time: voices can be added in Settings.
-    func voice(for language: Language, among voices: [AVSpeechSynthesisVoice] = AVSpeechSynthesisVoice.speechVoices()) -> AVSpeechSynthesisVoice? {
+    nonisolated static func voice(for language: Language, among voices: [AVSpeechSynthesisVoice] = AVSpeechSynthesisVoice.speechVoices()) -> AVSpeechSynthesisVoice? {
         if let own = ownVoice(for: language, among: voices) { return own }
         return Languages.byCode(language.fallbackVoice).flatMap { ownVoice(for: $0, among: voices) }
     }
 
-    private func ownVoice(for language: Language, among voices: [AVSpeechSynthesisVoice]) -> AVSpeechSynthesisVoice? {
+    private nonisolated static func ownVoice(for language: Language, among voices: [AVSpeechSynthesisVoice]) -> AVSpeechSynthesisVoice? {
         voices
             .filter { !$0.voiceTraits.contains(.isNoveltyVoice) }
             .compactMap { voice in language.voiceFit(voice.language).map { (voice, $0) } }
@@ -28,15 +28,18 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
             .0
     }
 
-    /// Codes of the given languages that have no installed voice.
-    func voiceless(_ languages: [Language]) -> Set<String> {
-        let voices = AVSpeechSynthesisVoice.speechVoices()
-        return Set(languages.filter { voice(for: $0, among: voices) == nil }.map(\.code))
+    /// Codes of the given languages that have no installed voice. Read off the main thread: the
+    /// first read of the voice list can take minutes (seen on fresh CI simulators) and would freeze the app.
+    nonisolated static func voiceless(_ languages: [Language]) async -> Set<String> {
+        await Task.detached {
+            let voices = AVSpeechSynthesisVoice.speechVoices()
+            return Set(languages.filter { Speaker.voice(for: $0, among: voices) == nil }.map(\.code))
+        }.value
     }
 
     /// Speaks `text`; `onDone` runs when it finishes. False if there is no voice for the language.
     func speak(_ text: String, language: Language, rate: Float, onDone: @escaping () -> Void) -> Bool {
-        guard let voice = voice(for: language) else { return false }
+        guard let voice = Self.voice(for: language) else { return false }
         stop()
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
