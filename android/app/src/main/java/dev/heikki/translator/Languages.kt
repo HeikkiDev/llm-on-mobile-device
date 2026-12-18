@@ -25,9 +25,13 @@ data class Language(
 }
 
 object Languages {
-    /** The user's language. Fixed; not in the coworker list. */
     val spanish = Language("es", "Español", "Spanish", "Español", "es-ES")
+    val english = Language("en", "Inglés", "English", "English", "en-GB")
 
+    /** The user's language follows the UI language (ES/EN button): it is spoken and typed on the user's side. */
+    fun user(englishUi: Boolean): Language = if (englishUi) english else spanish
+
+    /** Every language the app knows, the user's two included. The picker hides the user's current one. */
     val all = listOf(
         Language("ur", "Urdu", "Urdu", "اردو", "ur-PK"),
         Language("pa-Arab", "Panyabí (Pakistán)", "Punjabi", "پنجابی", "pa-PK",
@@ -51,7 +55,7 @@ object Languages {
         Language("sw", "Suajili", "Swahili", "Kiswahili", "sw-KE"),
         Language("am", "Amárico", "Amharic", "አማርኛ", "am-ET"),
         Language("fr", "Francés", "French", "Français", "fr-FR"),
-        Language("en", "Inglés", "English", "English", "en-GB"),
+        english,
         Language("ro", "Rumano", "Romanian", "Română", "ro-RO"),
         Language("bg", "Búlgaro", "Bulgarian", "Български", "bg-BG"),
         Language("uk", "Ucraniano", "Ukrainian", "Українська", "uk-UA"),
@@ -72,6 +76,7 @@ object Languages {
         Language("th", "Tailandés", "Thai", "ไทย", "th-TH"),
         Language("id", "Indonesio", "Indonesian", "Bahasa Indonesia", "id-ID"),
         Language("tl", "Filipino (tagalo)", "Filipino", "Filipino", "fil-PH", englishUiName = "Filipino (Tagalog)"),
+        spanish,
     )
 
     fun byCode(code: String?): Language? = all.firstOrNull { it.code == code }
@@ -83,12 +88,13 @@ object Languages {
     val alphabeticalEnglish: List<Language> = all.sortedBy { fold(it.englishLabel) }
 
     /**
-     * Case- and accent-insensitive match on Spanish, English or native name, or exact code;
-     * sorted by the name the UI shows ([english] = English UI).
+     * Partner languages: case- and accent-insensitive match on Spanish, English or native name, or exact code;
+     * sorted by the name the UI shows ([english] = English UI). The user's own language ([user]) is left out.
      */
     fun search(query: String, english: Boolean = false): List<Language> {
         val q = fold(query.trim())
-        val sorted = if (english) alphabeticalEnglish else alphabetical
+        val own = user(english)
+        val sorted = (if (english) alphabeticalEnglish else alphabetical).filter { it != own }
         if (q.isEmpty()) return sorted
         return sorted.filter { l ->
             fold(l.spanishName).contains(q) || fold(l.englishLabel).contains(q) ||

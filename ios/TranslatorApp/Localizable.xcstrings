@@ -237,22 +237,22 @@
         }
       }
     },
-    "En español o en %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Spanish or in %@"
-          }
-        }
-      }
-    },
     "Enséñale la pantalla 👀" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show them the screen 👀"
+          }
+        }
+      }
+    },
+    "Escribe en español" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type in English"
           }
         }
       }
@@ -302,7 +302,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That sounds like Spanish. Ask your coworker to say a sentence."
+            "value" : "That sounds like English. Ask your coworker to say a sentence."
           }
         }
       }
@@ -342,7 +342,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Spanish voice is missing on this phone."
+            "value" : "The English voice is missing on this phone."
           }
         }
       }

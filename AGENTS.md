@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**Project:** "Traductor Offline" (Offline Real-Time Translator), a voice conversation translator for a Spanish-only speaker and one coworker, forked from the minimalist on-device translator app. Runs Gemma 4 E2B
+**Project:** "Traductor Offline" (Offline Real-Time Translator), a voice conversation translator for a Spanish-only speaker (or English, when the UI is switched to English) and one coworker, forked from the minimalist on-device translator app. Runs Gemma 4 E2B
 (`gemma-4-E2B-it.litertlm` from `litert-community/gemma-4-E2B-it-litert-lm`, 2,588,147,712 bytes) locally with LiteRT-LM, CPU backend, thinking off; its audio encoder recognizes and translates speech, and system offline voices speak the result.
 On first use the app downloads the model once from Hugging Face (pinned commit URL in SPEC.md §2.1); after that it is offline forever.
 Two native apps in this repo: `android/` (Kotlin + Jetpack Compose) and `ios/` (Swift + SwiftUI).

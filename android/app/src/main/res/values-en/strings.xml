@@ -33,7 +33,7 @@
     <string name="correct_question">Correct?</string>
     <string name="yes">Yes</string>
     <string name="change">Change</string>
-    <string name="spanish_voice_missing">The Spanish voice is missing on this phone.</string>
+    <string name="user_voice_missing">The English voice is missing on this phone.</string>
     <string name="voice_missing">The %1$s voice is missing on this phone.</string>
     <string name="install">Install</string>
     <string name="raise_volume">Turn up the volume 🔊</string>
@@ -61,7 +61,7 @@
     <string name="stop_voice">Stop the voice</string>
     <string name="repeat_aloud">Repeat aloud</string>
 
-    <string name="write_field_label">In Spanish or in %1$s</string>
+    <string name="write_field_label">Type in English</string>
     <string name="translate">Translate</string>
 
     <string name="detecting_language">Detecting language…</string>
@@ -89,7 +89,7 @@
 
     <string name="not_understood">I didn\'t understand, say it again more slowly</string>
     <string name="nothing_heard">I didn\'t hear anything</string>
-    <string name="spanish_detected">That sounds like Spanish. Ask your coworker to say a sentence.</string>
+    <string name="own_language_detected">That sounds like English. Ask your coworker to say a sentence.</string>
     <string name="mic_unavailable">The microphone can\'t be used.</string>
     <string name="translation_failed">Couldn\'t translate.</string>
     <string name="model_load_failed">Couldn\'t load the model.</string>

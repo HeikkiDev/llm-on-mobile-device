@@ -310,8 +310,8 @@ private fun ConversationContent(
                 }
             }
         }
-        if (Languages.spanish.code in state.voiceless) {
-            Notice(stringResource(R.string.spanish_voice_missing), stringResource(R.string.install)) { context.installVoices(state.voiceEngine) }
+        if (Languages.user(booleanResource(R.bool.english_ui)).code in state.voiceless) {
+            Notice(stringResource(R.string.user_voice_missing), stringResource(R.string.install)) { context.installVoices(state.voiceEngine) }
         }
         state.coworker?.takeIf { it.code in state.installableVoices }?.let { coworker ->
             Notice(stringResource(R.string.voice_missing, coworker.uiName()), stringResource(R.string.install)) {
@@ -388,7 +388,6 @@ private fun ConversationContent(
 
     if (writing) {
         WritingSheet(
-            coworker = coworker,
             onTranslate = {
                 viewModel.translateText(it)
                 writing = false
@@ -602,7 +601,7 @@ private fun ShowFullScreen(text: String, onClose: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun WritingSheet(coworker: Language, onTranslate: (String) -> Unit, onDismiss: () -> Unit) {
+private fun WritingSheet(onTranslate: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val tooLong = text.length > MAX_INPUT_CHARS
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -612,11 +611,7 @@ private fun WritingSheet(coworker: Language, onTranslate: (String) -> Unit, onDi
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = {
-                    val name = coworker.uiName()
-                    // Spanish writes language names in lower case ("en urdu"); English capitalises them.
-                    Text(stringResource(R.string.write_field_label, if (booleanResource(R.bool.english_ui)) name else name.lowercase()))
-                },
+                label = { Text(stringResource(R.string.write_field_label)) },
                 minLines = 3,
                 isError = tooLong,
                 shape = MaterialTheme.shapes.large,
@@ -700,6 +695,8 @@ private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (La
     val context = LocalContext.current
     val english = booleanResource(R.bool.english_ui)
     val results = remember(query, english) { Languages.search(query, english) }
+    // The user's own language is never the coworker's (it may sit in recents from before an ES/EN switch).
+    val own = Languages.user(english)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text(
             stringResource(R.string.coworker_language),
@@ -724,13 +721,15 @@ private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (La
                 onSelect = onSelect,
             )
             if (query.isBlank()) {
-                if (related.isNotEmpty()) {
+                val relatedOthers = related.filter { it != own }
+                val recentOthers = state.recents.filter { it != own }
+                if (relatedOthers.isNotEmpty()) {
                     item { Section(stringResource(R.string.section_related)) }
-                    items(related, key = { "rel-" + it.code }) { Row(it) }
+                    items(relatedOthers, key = { "rel-" + it.code }) { Row(it) }
                 }
-                if (state.recents.isNotEmpty()) {
+                if (recentOthers.isNotEmpty()) {
                     item { Section(stringResource(R.string.section_recent)) }
-                    items(state.recents, key = { "rec-" + it.code }) { Row(it) }
+                    items(recentOthers, key = { "rec-" + it.code }) { Row(it) }
                 }
                 item { Section(stringResource(R.string.section_all)) }
             }

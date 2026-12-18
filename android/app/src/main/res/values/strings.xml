@@ -2,7 +2,7 @@
 <!-- Spanish: the default UI language. values-en/ holds the English translation; any other system language falls back to this file. -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="app_name">Traductor Offline</string>
-    <!-- Picks the language names shown in the UI (Language.spanishName / englishLabel). -->
+    <!-- Picks the language names shown in the UI (Language.spanishName / englishLabel) and the user's language (Languages.user). -->
     <bool name="english_ui">false</bool>
 
     <string name="low_ram_warning">Este modelo está recomendado para móviles con 8 GB de RAM o más.</string>
@@ -38,7 +38,7 @@
     <string name="correct_question">¿Correcto?</string>
     <string name="yes">Sí</string>
     <string name="change">Cambiar</string>
-    <string name="spanish_voice_missing">Falta la voz española en el teléfono.</string>
+    <string name="user_voice_missing">Falta la voz española en el teléfono.</string>
     <string name="voice_missing">Falta la voz de %1$s en el teléfono.</string>
     <string name="install">Instalar</string>
     <string name="raise_volume">Sube el volumen 🔊</string>
@@ -67,7 +67,7 @@
     <string name="repeat_aloud">Repetir en voz alta</string>
 
     <!-- Writing -->
-    <string name="write_field_label">En español o en %1$s</string>
+    <string name="write_field_label">Escribe en español</string>
     <string name="translate">Traducir</string>
 
     <!-- Detection -->
@@ -98,7 +98,7 @@
     <!-- Messages and errors -->
     <string name="not_understood">No he entendido, repite más despacio</string>
     <string name="nothing_heard">No he oído nada</string>
-    <string name="spanish_detected">Eso parece español. Pídele a tu compañero que diga una frase.</string>
+    <string name="own_language_detected">Eso parece español. Pídele a tu compañero que diga una frase.</string>
     <string name="mic_unavailable">No se puede usar el micrófono.</string>
     <string name="translation_failed">No se ha podido traducir.</string>
     <string name="model_load_failed">No se ha podido cargar el modelo.</string>

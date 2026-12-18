@@ -30,14 +30,13 @@ fun buildDetectionPrompt(candidates: List<Language> = Languages.all): String =
         "Answer with ONLY one code from this list, nothing else: ${candidates.joinToString(", ") { it.code }}.\n" +
         "If the language is not in the list, answer: unknown"
 
-/** Prompt C: typed text, either direction between Spanish and the coworker's language. */
-fun buildTextSystemInstruction(coworker: Language): String = buildString {
-    append("You are a translation engine. If the user's text is in Spanish, translate it into ${coworker.englishName}. ")
-    append("Otherwise, translate it into Spanish.\n")
+/** Prompt C: typed text, always from the user's language ([source], the UI language) into the coworker's ([target]). */
+fun buildTextSystemInstruction(source: Language, target: Language): String = buildString {
+    append("You are a translation engine. Translate the user's text from ${source.englishName} into ${target.englishName}.\n")
     append("Rules:\n")
     append("- Output ONLY the translation. No explanations, notes, quotes, labels, or the original text.\n")
     append("- Keep the meaning, tone, line breaks, numbers, names and emojis.")
-    coworker.scriptHint?.let { append("\n- When writing ${coworker.englishName}: ").append(it) }
+    target.scriptHint?.let { append("\n- When writing ${target.englishName}: ").append(it) }
 }
 
 data class SpeechTranslation(val transcript: String, val translation: String)
@@ -119,17 +118,3 @@ fun isRunaway(text: CharSequence): Boolean {
     val tail = text.subSequence(text.length - 80, text.length)
     return (1..20).any { p -> (p until tail.length).all { tail[it] == tail[it - p] } }
 }
-
-private val SPANISH_WORDS = setOf(
-    "el", "la", "los", "las", "de", "que", "y", "en", "un", "una", "es", "por", "para", "con", "no", "se", "lo",
-    "más", "pero", "muy", "está", "aquí", "eso", "esto", "yo", "tú", "favor", "dónde", "qué", "cómo",
-)
-
-/** Rough "how Spanish does this look" score: Spanish stop-words plus ñ/¿/¡. Cosmetic only (§6.3 C). */
-fun spanishScore(text: String): Int {
-    val words = text.lowercase(Locale.ROOT).split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
-    return words.count { it in SPANISH_WORDS } + text.count { it in "ñÑ¿¡" }
-}
-
-/** Typed mode: the coworker typed it when the translation looks more Spanish than the input. */
-fun typedByCoworker(input: String, output: String): Boolean = spanishScore(output) > spanishScore(input)

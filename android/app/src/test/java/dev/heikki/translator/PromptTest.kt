@@ -21,7 +21,7 @@ class PromptTest {
     @Test
     fun speechPromptAddsScriptHint() {
         assertTrue(buildSpeechPrompt(punjabiPk, spanish).contains("Shahmukhi"))
-        assertTrue(buildTextSystemInstruction(punjabiPk).contains("Shahmukhi"))
+        assertTrue(buildTextSystemInstruction(spanish, punjabiPk).contains("Shahmukhi"))
     }
 
     @Test
@@ -32,10 +32,11 @@ class PromptTest {
     }
 
     @Test
-    fun textInstructionIsBidirectional() {
-        val instruction = buildTextSystemInstruction(urdu)
-        assertTrue(instruction.contains("If the user's text is in Spanish, translate it into Urdu."))
-        assertTrue(instruction.contains("Otherwise, translate it into Spanish."))
+    fun textInstructionGoesFromUserLanguageToCoworker() {
+        val instruction = buildTextSystemInstruction(spanish, Languages.byCode("fr")!!)
+        assertTrue(instruction.contains("Translate the user's text from Spanish into French."))
+        assertFalse(instruction.contains("Otherwise"))
+        assertTrue(buildTextSystemInstruction(Languages.english, urdu).contains("from English into Urdu."))
     }
 
     @Test
@@ -84,13 +85,6 @@ class PromptTest {
         assertTrue(isRunaway("a".repeat(MAX_OUTPUT_CHARS + 1)))
         assertFalse(isRunaway("Pon el cemento junto al muro y luego trae más ladrillos, por favor. Mañana empezamos a las ocho."))
         assertFalse(isRunaway("short"))
-    }
-
-    @Test
-    fun guessesWhoTyped() {
-        assertTrue(typedByCoworker("سیمنٹ کہاں رکھوں؟", "¿Dónde pongo el cemento?"))
-        assertFalse(typedByCoworker("¿Dónde está el cemento?", "سیمنٹ کہاں ہے؟"))
-        assertFalse(typedByCoworker("ok", "ok"))
     }
 
     @Test

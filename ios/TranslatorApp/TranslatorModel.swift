@@ -7,15 +7,15 @@ let maxInputChars = 1000
 var lowRamWarning: String { String(localized: "Este modelo está recomendado para móviles con 8 GB de RAM o más.", bundle: .ui) }
 var notUnderstood: String { String(localized: "No he entendido, repite más despacio", bundle: .ui) }
 var nothingHeard: String { String(localized: "No he oído nada", bundle: .ui) }
-var spanishDetected: String { String(localized: "Eso parece español. Pídele a tu compañero que diga una frase.", bundle: .ui) }
+var ownLanguageDetected: String { String(localized: "Eso parece español. Pídele a tu compañero que diga una frase.", bundle: .ui) }
 private let maxNumTokens = 4096
 private let lowRamBytes: UInt64 = 7_500_000_000
 private let coworkerSpeechRate: Float = 0.9
 private let lowVolume: Float = 0.4
 private let coworkerKey = "coworker"
 private let recentsKey = "recents"
-/// Spanish is a candidate too, so the user speaking by mistake is recognised (§8.3).
-private let detectionCandidates = Languages.all + [Languages.spanish]
+/// The user's language is a candidate too, so the user speaking by mistake is recognised (§8.3).
+private let detectionCandidates = Languages.all
 
 enum ModelStatus: Equatable {
     /// `partialBytes`: bytes kept from an interrupted download.
@@ -302,9 +302,9 @@ final class TranslatorModel {
         case nil:
             activity = .idle
             detectSheet = .failed
-        case .some(Languages.spanish):
+        case .some(Languages.user):
             activity = .idle
-            message = spanishDetected
+            message = ownLanguageDetected
         case let language?:
             setCoworker(language)
             detectSheet = nil
@@ -316,7 +316,8 @@ final class TranslatorModel {
 
     private func translateAudio(_ side: Side, _ wav: Data) async {
         guard let coworker else { activity = .idle; return }
-        let (source, target) = side == .me ? (Languages.spanish, coworker) : (coworker, Languages.spanish)
+        let user = Languages.user
+        let (source, target) = side == .me ? (user, coworker) : (coworker, user)
         lastRequest = .audio(side, wav)
         let id = addTurn(Turn(id: nextId(), side: side, source: source, target: target), activity: .translating(side))
         let prompt = Message(of: .text(buildSpeechPrompt(source: source, target: target)), .audioData(wav))
@@ -326,27 +327,22 @@ final class TranslatorModel {
         }
     }
 
-    /// Writing mode (§6.3 C): one prompt for both directions; the bubble side is guessed afterwards.
+    /// Writing mode (§6.3 C): always typed by the user, from the user's language into the coworker's; spoken like a voice turn.
     func translateText(_ input: String) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let coworker, status == .ready, !text.isEmpty, text.count <= maxInputChars else { return }
         if activity != .idle { stopSpeaking() }
         guard activity == .idle else { return }
         lastRequest = .text(text)
+        let user = Languages.user
         let id = addTurn(
-            Turn(id: nextId(), side: .me, source: Languages.spanish, target: coworker, transcript: text, typed: true),
+            Turn(id: nextId(), side: .me, source: user, target: coworker, transcript: text, typed: true),
             activity: .translating(.me)
         )
         turnTask = Task {
-            await runTurn(id, system: buildTextSystemInstruction(coworker), message: Message(text)) { raw, _ in
-                (text, raw.trimmingCharacters(in: .whitespacesAndNewlines))
+            await runTurn(id, system: buildTextSystemInstruction(source: user, target: coworker), message: Message(text)) { raw, _ in
+                (text, cleanTranslation(raw, target: coworker, source: text))
             }
-            guard let turn = turns.first(where: { $0.id == id }), turn.done else { return }
-            if turn.error == nil, typedByCoworker(input: text, output: turn.translation) {
-                // Typed in the coworker's language: it belongs on his side and is spoken in Spanish.
-                updateTurn(id) { $0.side = .coworker; $0.source = coworker; $0.target = Languages.spanish }
-            }
-            if let turn = turns.first(where: { $0.id == id }), turn.error == nil { speak(turn) }
         }
     }
 
@@ -397,10 +393,7 @@ final class TranslatorModel {
             return
         }
         updateTurn(id) { $0.done = true; $0.transcript = transcript; $0.translation = translation }
-        guard let turn = turns.first(where: { $0.id == id }), !turn.typed else {
-            activity = .idle // typed turns are spoken by translateText once their side is known
-            return
-        }
+        guard let turn = turns.first(where: { $0.id == id }) else { activity = .idle; return }
         speak(turn)
     }
 
@@ -456,7 +449,8 @@ final class TranslatorModel {
 
     private func speak(_ turn: Turn) {
         refreshDevice()
-        let rate: Float = turn.target == Languages.spanish ? 1.0 : coworkerSpeechRate
+        // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
+        let rate: Float = turn.side == .coworker ? 1.0 : coworkerSpeechRate
         let started = speaker.speak(turn.translation, language: turn.target, rate: rate) { [weak self] in
             guard let self, self.activity == .speaking(turnId: turn.id) else { return }
             self.activity = .idle
@@ -493,7 +487,7 @@ final class TranslatorModel {
     /// On launch, on returning to the app and before each turn: installed voices and volume may have changed.
     func refreshDevice() {
         AudioRecorder.configureSession()
-        voiceless = speaker.voiceless(Languages.all + [Languages.spanish])
+        voiceless = speaker.voiceless(Languages.all)
         lowVolumeNotice = AudioRecorder.outputVolume < lowVolume
     }
 
