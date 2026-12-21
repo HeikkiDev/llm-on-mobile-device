@@ -70,6 +70,15 @@ struct PromptTests {
         #expect(cleanTranslation(text, target: spanish) == text)
     }
 
+    @Test func hindiVoiceReadsOnlyDevanagari() {
+        #expect(isReadableByHindiVoice("मुझे 10 बजे से पहले 3 डिब्बे चाहिए, प्लीज़।"))
+        #expect(isReadableByHindiVoice("Juan को बुलाओ"))
+        #expect(!isReadableByHindiVoice("تم کل کس وقت آ رہے ہو؟"))
+        #expect(!isReadableByHindiVoice("अच्छा काम کیا۔"))
+        #expect(!isReadableByHindiVoice("Tum kal kis waqt aa rahe ho?"))
+        #expect(!isReadableByHindiVoice(""))
+    }
+
     @Test func detectsRunawayRepetition() {
         #expect(isRunaway("Urdu: براہ کرم " + String(repeating: "لاء ", count: 30)))
         #expect(isRunaway(String(repeating: "a", count: maxOutputChars + 1)))

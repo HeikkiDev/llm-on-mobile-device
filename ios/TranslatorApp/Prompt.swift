@@ -118,6 +118,13 @@ func cleanTranslation(_ raw: String, target: Language, source: String = "") -> S
     return text
 }
 
+/// The Hindi voice skips Urdu letters, and the model sometimes answers in them: accept only Devanagari.
+func isReadableByHindiVoice(_ text: String) -> Bool {
+    let scalars = text.unicodeScalars
+    return scalars.contains { (0x0900...0x097F).contains($0.value) }
+        && !scalars.contains { (0x0600...0x06FF).contains($0.value) && $0.properties.isAlphabetic }
+}
+
 /// Longest output we accept for one turn; anything longer is a runaway generation.
 let maxOutputChars = 1500
 

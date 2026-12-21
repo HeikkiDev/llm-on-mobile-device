@@ -57,6 +57,15 @@ struct LanguagesTests {
         #expect(others.allSatisfy { $0.fallbackVoice == nil })
     }
 
+    @Test func onlyUrduHasAStandInForTheVoice() {
+        let hindi = Languages.standIn(for: Languages.byCode("ur")!)
+        #expect(hindi?.voiceLocale == "hi-IN" && hindi?.englishName == "Hindi")
+        #expect(hindi?.scriptHint?.contains("Urdu speakers") == true)
+        #expect(Languages.all.filter { Languages.standIn(for: $0) != nil }.map(\.code) == ["ur"])
+        // Only for the voice: Hindi itself keeps its plain prompt.
+        #expect(Languages.byCode("hi")!.scriptHint == nil)
+    }
+
     @Test func voiceFitPrefersSameRegion() {
         let urdu = Languages.byCode("ur")!
         #expect(urdu.voiceFit("ur-PK") == 1)

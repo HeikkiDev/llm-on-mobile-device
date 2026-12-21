@@ -45,6 +45,8 @@ struct Turn: Identifiable, Equatable {
     var done = false
     var error: String?
     var typed = false
+    /// What the stand-in voice says (`Languages.standIn`), kept for "Repetir".
+    var spoken: String?
 }
 
 /// What the app is doing right now; only one turn at a time (SPEC §8.2).
@@ -101,6 +103,8 @@ final class TranslatorModel {
     @ObservationIgnored private var conversation: Conversation?
     @ObservationIgnored private var downloadTask: Task<Void, Never>?
     @ObservationIgnored private var turnTask: Task<Void, Never>?
+    /// The extra inference for a stand-in voice. Any other inference waits for it to end: one at a time.
+    @ObservationIgnored private var standInTask: Task<String?, Never>?
     @ObservationIgnored private var stopRequested = false
     @ObservationIgnored private var cellularAccepted = false
     @ObservationIgnored private var nextTurnId = 1
@@ -398,8 +402,13 @@ final class TranslatorModel {
     }
 
     /// One single-shot inference; `onText` gets the accumulated output while it streams.
-    private func infer(system: String, message: Message, onText: (String) -> Void = { _ in }) async throws -> String {
+    private func infer(system: String, message: Message, isStandIn: Bool = false,
+                       onText: (String) -> Void = { _ in }) async throws -> String {
         stopRequested = false
+        if !isStandIn, let standInTask {
+            _ = await standInTask.value
+            if stopRequested { return "" }
+        }
         let engine = try await loadedEngine()
         // Single-shot: a fresh conversation per turn keeps history out of the prompt.
         conversation = nil
@@ -414,7 +423,10 @@ final class TranslatorModel {
         do {
             for try await chunk in conversation.sendMessageStream(message) {
                 // cancel() may not interrupt prefill; drop anything that arrives after Stop.
-                if stopRequested { break }
+                if stopRequested || Task.isCancelled {
+                    try? conversation.cancel()
+                    break
+                }
                 for case .text(let piece) in chunk.contents { out += piece }
                 if isRunaway(out) {
                     runaway = true
@@ -425,7 +437,7 @@ final class TranslatorModel {
             }
         } catch {
             // cancel() ends the stream with an error; that is expected after a stop.
-            if !stopRequested { throw error }
+            if !stopRequested && !Task.isCancelled { throw error }
         }
         if runaway { throw Runaway() }
         return out
@@ -448,13 +460,17 @@ final class TranslatorModel {
     }
 
     private func speak(_ turn: Turn) {
+        cancelStandIn()
         refreshDevice()
         // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
         let rate: Float = turn.side == .coworker ? 1.0 : coworkerSpeechRate
         // Speaking from now on, also while the voice is looked up, so every way to stop the voice works meanwhile.
         activity = .speaking(turnId: turn.id)
         hint = nil
-        speaker.speak(turn.translation, language: turn.target, rate: rate) { [weak self] in
+        let standIn = turn.transcript.isEmpty ? nil : Languages.standIn(for: turn.target).map { language in
+            Speaker.StandIn(language: language) { [weak self] in await self?.standInText(for: turn, in: language) }
+        }
+        speaker.speak(turn.translation, language: turn.target, rate: rate, standIn: standIn) { [weak self] in
             // Finished, or no voice: then the screen is shown instead.
             guard let self, self.activity == .speaking(turnId: turn.id) else { return }
             self.activity = .idle
@@ -462,7 +478,35 @@ final class TranslatorModel {
         }
     }
 
+    /// What `turn` says in the stand-in `language`. Translated again from the source: rewriting the shown
+    /// translation in the other script fails more often, and repeats its mistakes. Nil if unusable or cancelled.
+    private func standInText(for turn: Turn, in language: Language) async -> String? {
+        if let spoken = turn.spoken { return spoken }
+        let previous = standInTask
+        let task = Task { () -> String? in
+            _ = await previous?.value
+            if Task.isCancelled { return nil }
+            let system = buildTextSystemInstruction(source: turn.source, target: language)
+            guard let raw = try? await infer(system: system, message: Message(turn.transcript), isStandIn: true),
+                  !Task.isCancelled else { return nil }
+            let text = cleanTranslation(raw, target: language, source: turn.transcript)
+            return isReadableByHindiVoice(text) ? text : nil
+        }
+        standInTask = task
+        let text = await task.value
+        if standInTask == task { standInTask = nil }
+        if let text { updateTurn(turn.id) { $0.spoken = text } }
+        return text
+    }
+
+    private func cancelStandIn() {
+        guard let standInTask else { return }
+        standInTask.cancel()
+        try? conversation?.cancel()
+    }
+
     func stopSpeaking() {
+        cancelStandIn()
         speaker.stop()
         if case .speaking = activity { activity = .idle }
     }
