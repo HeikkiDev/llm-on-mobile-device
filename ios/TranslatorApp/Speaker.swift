@@ -8,6 +8,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private var onDone: (() -> Void)?
     private var current: AVSpeechUtterance?
     private var voicelessScan: Task<Void, Never>?
+    /// Looks up the voice for the next utterance; `stop()` cancels it.
+    private var voiceLookup: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -15,8 +17,8 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     /// The best installed voice for `language`, else for its `fallbackVoice` language (Urdu for
-    /// Punjabi-Pakistan), or nil. Read fresh each time: voices can be added in Settings.
-    nonisolated static func voice(for language: Language, among voices: [AVSpeechSynthesisVoice] = AVSpeechSynthesisVoice.speechVoices()) -> AVSpeechSynthesisVoice? {
+    /// Punjabi-Pakistan), or nil.
+    nonisolated static func voice(for language: Language, among voices: [AVSpeechSynthesisVoice]) -> AVSpeechSynthesisVoice? {
         if let own = ownVoice(for: language, among: voices) { return own }
         return Languages.byCode(language.fallbackVoice).flatMap { ownVoice(for: $0, among: voices) }
     }
@@ -29,8 +31,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
             .0
     }
 
-    /// Codes of the given languages that have no installed voice. Read off the main thread: the
-    /// first read of the voice list can take minutes (seen on fresh CI simulators) and would freeze the app.
+    /// The voice list is read off the main thread, here and in `voiceless`: the first read can take minutes
+    /// (seen on fresh CI simulators) and would freeze the app. Read fresh each time: voices can be added in Settings.
+    nonisolated static func installedVoice(for language: Language) async -> AVSpeechSynthesisVoice? {
+        await Task.detached { voice(for: language, among: AVSpeechSynthesisVoice.speechVoices()) }.value
+    }
+
+    /// Codes of the given languages that have no installed voice.
     nonisolated static func voiceless(_ languages: [Language]) async -> Set<String> {
         await Task.detached {
             let voices = AVSpeechSynthesisVoice.speechVoices()
@@ -54,20 +61,33 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         return task
     }
 
-    /// Speaks `text`; `onDone` runs when it finishes. False if there is no voice for the language.
-    func speak(_ text: String, language: Language, rate: Float, onDone: @escaping () -> Void) -> Bool {
-        guard let voice = Self.voice(for: language) else { return false }
+    /// Speaks `text` as soon as its voice is found, replacing any earlier speech. `onDone` runs when it
+    /// finishes, or if there is no voice for the language; never after `stop()` or a newer `speak`.
+    @discardableResult
+    func speak(
+        _ text: String, language: Language, rate: Float,
+        findVoice: @escaping @Sendable (Language) async -> AVSpeechSynthesisVoice? = { await Speaker.installedVoice(for: $0) },
+        onDone: @escaping () -> Void
+    ) -> Task<Void, Never> {
         stop()
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = voice
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * rate
-        current = utterance
-        self.onDone = onDone
-        synthesizer.speak(utterance)
-        return true
+        let task = Task {
+            let voice = await findVoice(language)
+            if Task.isCancelled { return }
+            guard let voice else { return onDone() }
+            let utterance = AVSpeechUtterance(string: text)
+            utterance.voice = voice
+            utterance.rate = AVSpeechUtteranceDefaultSpeechRate * rate
+            current = utterance
+            self.onDone = onDone
+            synthesizer.speak(utterance)
+        }
+        voiceLookup = task
+        return task
     }
 
     func stop() {
+        voiceLookup?.cancel()
+        voiceLookup = nil
         onDone = nil
         current = nil
         if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
