@@ -451,17 +451,14 @@ final class TranslatorModel {
         refreshDevice()
         // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
         let rate: Float = turn.side == .coworker ? 1.0 : coworkerSpeechRate
-        let started = speaker.speak(turn.translation, language: turn.target, rate: rate) { [weak self] in
+        // Speaking from now on, also while the voice is looked up, so every way to stop the voice works meanwhile.
+        activity = .speaking(turnId: turn.id)
+        hint = nil
+        speaker.speak(turn.translation, language: turn.target, rate: rate) { [weak self] in
+            // Finished, or no voice: then the screen is shown instead.
             guard let self, self.activity == .speaking(turnId: turn.id) else { return }
             self.activity = .idle
             self.hint = turn.side.other
-        }
-        if started {
-            activity = .speaking(turnId: turn.id)
-            hint = nil
-        } else {
-            activity = .idle // no voice: the screen is shown instead
-            hint = turn.side.other
         }
     }
 
