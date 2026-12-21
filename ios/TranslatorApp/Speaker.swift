@@ -37,11 +37,13 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         await Task.detached { voice(for: language, among: AVSpeechSynthesisVoice.speechVoices()) }.value
     }
 
-    /// Codes of the given languages that have no installed voice.
+    /// Codes of the given languages that have no installed voice, nor one for their stand-in.
     nonisolated static func voiceless(_ languages: [Language]) async -> Set<String> {
         await Task.detached {
             let voices = AVSpeechSynthesisVoice.speechVoices()
-            return Set(languages.filter { Speaker.voice(for: $0, among: voices) == nil }.map(\.code))
+            return Set(languages.filter { language in
+                [language, Languages.standIn(for: language)].allSatisfy { $0.flatMap { Speaker.voice(for: $0, among: voices) } == nil }
+            }.map(\.code))
         }.value
     }
 
@@ -61,21 +63,33 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
         return task
     }
 
-    /// Speaks `text` as soon as its voice is found, replacing any earlier speech. `onDone` runs when it
-    /// finishes, or if there is no voice for the language; never after `stop()` or a newer `speak`.
+    /// What to say, and in which language, when the text's own language has no voice. `text` is asked for
+    /// only if `language` has one; nil = nothing to say.
+    struct StandIn {
+        let language: Language
+        let text: () async -> String?
+    }
+
+    /// Speaks `text` as soon as its voice is found (or else `standIn`), replacing any earlier speech. `onDone`
+    /// runs when it finishes, or if there is no voice; never after `stop()` or a newer `speak`.
     @discardableResult
     func speak(
-        _ text: String, language: Language, rate: Float,
+        _ text: String, language: Language, rate: Float, standIn: StandIn? = nil,
         findVoice: @escaping @Sendable (Language) async -> AVSpeechSynthesisVoice? = { await Speaker.installedVoice(for: $0) },
         onDone: @escaping () -> Void
     ) -> Task<Void, Never> {
         stop()
         let task = Task {
-            let voice = await findVoice(language)
+            var speech = await findVoice(language).map { (voice: $0, text: text) }
+            if speech == nil, let standIn, !Task.isCancelled,
+               let voice = await findVoice(standIn.language), !Task.isCancelled,
+               let text = await standIn.text() {
+                speech = (voice, text)
+            }
             if Task.isCancelled { return }
-            guard let voice else { return onDone() }
-            let utterance = AVSpeechUtterance(string: text)
-            utterance.voice = voice
+            guard let speech else { return onDone() }
+            let utterance = AVSpeechUtterance(string: speech.text)
+            utterance.voice = speech.voice
             utterance.rate = AVSpeechUtteranceDefaultSpeechRate * rate
             current = utterance
             self.onDone = onDone

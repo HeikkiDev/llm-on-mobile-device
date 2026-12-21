@@ -110,6 +110,18 @@ enum Languages {
         spanish,
     ]
 
+    /// Hindi for Urdu ears: iOS has no Urdu voice, but spoken Hindi and Urdu are close and the Hindi voice
+    /// reads only Devanagari. Used for the voice only, never shown (SPEC §7.2).
+    private static let hindiForUrdu = Language(
+        "hi", "Hindi", "Hindi", "हिन्दी", "hi-IN",
+        "Use everyday spoken words that Urdu speakers from Pakistan understand "
+            + "(मेहरबानी, not कृपया; वक़्त, not समय; एहतियात, not सावधानी).")
+
+    /// The language to translate into, just for the voice, when `language` has no voice of its own.
+    static func standIn(for language: Language) -> Language? {
+        language.code == "ur" ? hindiForUrdu : nil
+    }
+
     static let maxRecents = 5
 
     static func byCode(_ code: String?) -> Language? {
