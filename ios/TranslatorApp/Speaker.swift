@@ -7,6 +7,7 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
     private let synthesizer = AVSpeechSynthesizer()
     private var onDone: (() -> Void)?
     private var current: AVSpeechUtterance?
+    private var voicelessScan: Task<Void, Never>?
 
     override init() {
         super.init()
@@ -35,6 +36,22 @@ final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
             let voices = AVSpeechSynthesisVoice.speechVoices()
             return Set(languages.filter { Speaker.voice(for: $0, among: voices) == nil }.map(\.code))
         }.value
+    }
+
+    /// Runs `scan` and hands its result to `apply`, unless a newer call came in: scans can overlap, and
+    /// an older one that ends last must not undo what the newer one found (a voice just installed).
+    @discardableResult
+    func refreshVoiceless(
+        scan: @escaping @Sendable () async -> Set<String> = { await Speaker.voiceless(Languages.all) },
+        apply: @escaping (Set<String>) -> Void
+    ) -> Task<Void, Never> {
+        voicelessScan?.cancel()
+        let task = Task {
+            let codes = await scan()
+            if !Task.isCancelled { apply(codes) }
+        }
+        voicelessScan = task
+        return task
     }
 
     /// Speaks `text`; `onDone` runs when it finishes. False if there is no voice for the language.

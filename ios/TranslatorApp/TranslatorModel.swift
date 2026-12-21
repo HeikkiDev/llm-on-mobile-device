@@ -488,7 +488,7 @@ final class TranslatorModel {
     func refreshDevice() {
         AudioRecorder.configureSession()
         lowVolumeNotice = AudioRecorder.outputVolume < lowVolume
-        Task { voiceless = await Speaker.voiceless(Languages.all) }
+        speaker.refreshVoiceless { [weak self] in self?.voiceless = $0 }
     }
 
     private func nextId() -> Int {
