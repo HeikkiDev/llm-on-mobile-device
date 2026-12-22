@@ -282,11 +282,18 @@ final class TranslatorModel {
             selfTest = nil
             conversation.close()
         }
+        // The app may have left the screen before there was a conversation to cancel.
+        if wentToBackground { return false }
         let silence = wav([Int16](repeating: 0, count: audioSampleRate / 3)[...])
         var reply = ""
         for try await chunk in conversation.sendMessageStream(
             Message(of: .text(selfTestText), .audioData(silence)), maxOutputTokens: selfTestMaxTokens
         ) {
+            // cancel() may have come just before the message was sent, which does nothing.
+            if wentToBackground {
+                try? conversation.cancel()
+                return false
+            }
             for case .text(let piece) in chunk.contents { reply += piece }
         }
         if isSelfTestReply(reply) { return true }
