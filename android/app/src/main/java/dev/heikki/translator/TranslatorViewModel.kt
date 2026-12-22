@@ -474,14 +474,18 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** One single-shot inference on the engine thread; [onText] gets the accumulated output. */
-    private suspend fun infer(system: String, contents: Contents, onText: (String) -> Unit = {}): String =
-        withContext(engineDispatcher) {
-            stopRequested = false
+    private suspend fun infer(system: String, contents: Contents, onText: (String) -> Unit = {}): String {
+        // Before the switch to the engine thread, which may be busy: a Stop tapped meanwhile must not be erased.
+        stopRequested = false
+        return withContext(engineDispatcher) {
             // Single-shot: a fresh conversation per turn keeps history out of the prompt.
             val conv = mutex.withLock {
                 conversation?.close()
                 conversation = null
-                loadEngine().createConversation(conversationConfig(system)).also {
+                val engine = loadEngine()
+                // Stopped while the engine was loading, when there was no conversation to cancel yet.
+                if (stopRequested) return@withContext ""
+                engine.createConversation(conversationConfig(system)).also {
                     conversation = it
                     streaming = true
                 }
@@ -495,6 +499,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 conv.sendMessageStream(contents).collect { chunk ->
                     if (tokens++ == 0) firstMs = SystemClock.elapsedRealtime() - start
                     if (runaway) return@collect
+                    // stop() may have cancelled just before the message was sent, which does nothing.
+                    if (stopRequested) return@collect conv.cancelProcess()
                     out.append(chunk.toString())
                     if (isRunaway(out)) {
                         runaway = true
@@ -516,6 +522,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             if (runaway) throw Runaway()
             out.toString()
         }
+    }
 
     fun stop() {
         if (_state.value.activity !is Activity.Translating) return
