@@ -130,6 +130,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private var conversation: Conversation? = null
     private var streaming = false // touched only on the executor thread
     @Volatile private var stopRequested = false
+    /** The GPU attempt under way: its key in the preferences and the failures before it. Guarded by `this`, like [onScreen]. */
+    private var gpuAttempt: Pair<String, Int>? = null
+    private var onScreen = true
     private var downloadJob: Job? = null
     private var turnJob: Job? = null
     private var cellularAccepted = false
@@ -255,7 +258,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val key = PREF_GPU_FAILURES + getApplication<Application>().run { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }
         val failures = prefs.getInt(key, 0)
         if (failures >= MAX_GPU_FAILURES) return null
-        prefs.edit().putInt(key, failures + 1).commit()
+        synchronized(this) {
+            gpuAttempt = key to failures
+            setOnScreen(onScreen)
+        }
         try {
             val gpu = createEngine(Backend.GPU())
             var works = false
@@ -264,14 +270,34 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 if (!works) gpu.close()
             }
-            if (works) prefs.edit().remove(key).apply()
+            endGpuAttempt(works)
             return gpu.takeIf { works }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "GPU not usable", e)
+            endGpuAttempt(works = false)
             return null
         }
+    }
+
+    /**
+     * Called when the app appears on or leaves the screen. Away from it, the user or the system may close the app at
+     * any time, which says nothing about the GPU: a GPU attempt under way counts as failed only while on screen.
+     */
+    @Synchronized
+    fun setOnScreen(visible: Boolean) {
+        onScreen = visible
+        val (key, failures) = gpuAttempt ?: return
+        prefs.edit().putInt(key, if (visible) failures + 1 else failures).commit()
+    }
+
+    /** The attempt ended by itself, so its result counts wherever the app is. */
+    @Synchronized
+    private fun endGpuAttempt(works: Boolean) {
+        val (key, failures) = gpuAttempt ?: return
+        gpuAttempt = null
+        prefs.edit().apply { if (works) remove(key) else putInt(key, failures + 1) }.apply()
     }
 
     /**

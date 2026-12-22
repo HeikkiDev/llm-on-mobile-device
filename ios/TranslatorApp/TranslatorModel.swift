@@ -121,6 +121,8 @@ final class TranslatorModel {
     @ObservationIgnored private var usesGpu = false
     /// The GPU self-test while it runs. Apart from `conversation`, so that Stop doesn't fail the test.
     @ObservationIgnored private var selfTest: Conversation?
+    /// The GPU attempt under way: its key in the preferences and the failures before it.
+    @ObservationIgnored private var gpuAttempt: (key: String, failures: Int)?
     /// Set when the app leaves the screen, cleared before each GPU job: that job was cut short and is done again.
     @ObservationIgnored private var wentToBackground = false
     @ObservationIgnored private var cellularAccepted = false
@@ -231,6 +233,8 @@ final class TranslatorModel {
     /// `Engine.initialize()` can't be interrupted; nothing else is sent to the GPU after it.
     func enteredBackground() {
         wentToBackground = true
+        // Not counted from now on: iOS or the user may close the app here, which says nothing about the GPU.
+        if let gpuAttempt { UserDefaults.standard.set(gpuAttempt.failures, forKey: gpuAttempt.key) }
         cancelDownload()
         try? selfTest?.cancel()
         if usesGpu { try? conversation?.cancel() }
@@ -253,6 +257,8 @@ final class TranslatorModel {
         let defaults = UserDefaults.standard
         let failures = defaults.integer(forKey: key)
         guard failures < maxGpuFailures else { return nil }
+        gpuAttempt = (key, failures)
+        defer { gpuAttempt = nil }
         while true {
             await waitForForeground()
             wentToBackground = false
@@ -267,8 +273,7 @@ final class TranslatorModel {
                 logger.warning("GPU not usable: \(error, privacy: .public)")
             }
             guard wentToBackground else { return nil }
-            // Leaving the app says nothing about the GPU: don't count it, and try again.
-            defaults.set(failures, forKey: key)
+            // Not counted (`enteredBackground`): try again.
             logger.notice("GPU load interrupted by the background")
         }
     }
@@ -513,17 +518,19 @@ final class TranslatorModel {
             // Stopped before there was a conversation to cancel.
             if stopRequested || Task.isCancelled { return "" }
             wentToBackground = false
+            var out = ""
             do {
-                let out = try await stream(engine, system: system, message: message, onText: onText)
-                if !usesGpu || !wentToBackground || stopRequested || Task.isCancelled { return out }
+                out = try await stream(engine, system: system, message: message, onText: onText)
+                if !usesGpu || !wentToBackground { return out }
             } catch {
                 guard usesGpu, wentToBackground else { throw error }
             }
             // The library reports the same error for a clean cancel and for GPU work that iOS refused, so the
-            // engine may be broken: load it again, with its self-test, and repeat the turn.
+            // engine may be broken: load it again, with its self-test, and repeat the turn unless it was stopped.
             logger.notice("Turn interrupted by the background")
             conversation = nil
             self.engine = nil
+            if stopRequested || Task.isCancelled { return out }
         }
     }
 
