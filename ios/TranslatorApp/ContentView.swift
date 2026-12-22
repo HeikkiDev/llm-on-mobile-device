@@ -69,7 +69,7 @@ struct ContentView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             // Foreground-only download: pause (keeping resume data) so it survives the app being killed.
-            case .background: model.cancelDownload()
+            case .background: model.enteredBackground()
             // Voices may have been installed in Settings, and the volume may have changed.
             case .active: model.refreshDevice()
             default: break

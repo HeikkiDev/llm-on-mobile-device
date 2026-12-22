@@ -1,6 +1,7 @@
 import Foundation
 import LiteRTLM
 import Observation
+import OSLog
 import UIKit
 
 let maxInputChars = 1000
@@ -14,6 +15,9 @@ private let coworkerSpeechRate: Float = 0.9
 private let lowVolume: Float = 0.4
 private let coworkerKey = "coworker"
 private let recentsKey = "recents"
+private let gpuFailuresKey = "gpuFailures"
+private let maxGpuFailures = 2
+private let logger = Logger(subsystem: "dev.heikki.translator", category: "Engine")
 /// The user's language is a candidate too, so the user speaking by mistake is recognised (§8.3).
 private let detectionCandidates = Languages.all
 
@@ -67,10 +71,18 @@ private enum Request {
 
 private struct Runaway: Error {}
 
+/// Greedy and without thinking; the same for every inference.
+private func conversationConfig(_ system: String) throws -> ConversationConfig {
+    ConversationConfig(
+        systemMessage: Message(system, role: .system),
+        samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
+        thinkingConfig: ThinkingConfig(enableThinking: false)
+    )
+}
+
 /// The only state holder of the app: model download, engine, conversation, recorder, speaker and settings.
 @Observable @MainActor
 final class TranslatorModel {
-    static let backend: Backend = .cpu()
     let lowRam = ProcessInfo.processInfo.physicalMemory < lowRamBytes
 
     private(set) var status: ModelStatus = .missing(partialBytes: 0) {
@@ -106,6 +118,8 @@ final class TranslatorModel {
     /// The extra inference for a stand-in voice. Any other inference waits for it to end: one at a time.
     @ObservationIgnored private var standInTask: Task<String?, Never>?
     @ObservationIgnored private var stopRequested = false
+    /// Set when the app leaves the screen; tells a GPU failure from one caused by iOS (`loadGpuEngine`).
+    @ObservationIgnored private var wentToBackground = false
     @ObservationIgnored private var cellularAccepted = false
     @ObservationIgnored private var nextTurnId = 1
     /// Kept in memory only, for "Reintentar"; replaced by the next turn (§8.2).
@@ -184,23 +198,77 @@ final class TranslatorModel {
     private func loadedEngine() async throws -> Engine {
         if let engine { return engine }
         if let engineLoad { return try await engineLoad.value }
-        let config = try EngineConfig(
-            modelPath: downloader.modelURL.path,
-            backend: Self.backend,
-            audioBackend: .cpu(),
-            maxNumTokens: maxNumTokens,
-            cacheDir: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].path
-        )
         let load = Task {
-            let engine = Engine(engineConfig: config)
-            try await engine.initialize() // runs on the Engine actor, off the main thread
-            return engine
+            if let gpu = await loadGpuEngine() { return gpu }
+            return try await createEngine(.cpu())
         }
         engineLoad = load
         defer { engineLoad = nil }
         let engine = try await load.value
+        let backend = await engine.engineConfig.backend
+        logger.notice("Engine loaded on \(backend?.rawValue ?? "?", privacy: .public)")
         self.engine = engine
         return engine
+    }
+
+    private func createEngine(_ backend: Backend) async throws -> Engine {
+        let engine = Engine(engineConfig: try EngineConfig(
+            modelPath: downloader.modelURL.path,
+            backend: backend,
+            audioBackend: .cpu(),
+            maxNumTokens: maxNumTokens,
+            cacheDir: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].path
+        ))
+        try await engine.initialize() // runs on the Engine actor, off the main thread
+        return engine
+    }
+
+    func enteredBackground() {
+        wentToBackground = true
+        cancelDownload()
+    }
+
+    /// Nil when the GPU can't be used on this phone: the caller then loads the CPU engine (SPEC §5.2).
+    private func loadGpuEngine() async -> Engine? {
+        // Counted before the attempt and cleared only when it works, because a GPU driver can kill the whole
+        // process, which no catch sees. A failed attempt is slow too, so it isn't repeated on every launch.
+        // A new build number starts again from zero.
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        let key = "\(gpuFailuresKey)_\(build)"
+        let defaults = UserDefaults.standard
+        let failures = defaults.integer(forKey: key)
+        guard failures < maxGpuFailures else { return nil }
+        defaults.set(failures + 1, forKey: key)
+        wentToBackground = UIApplication.shared.applicationState == .background
+        // iOS refuses GPU work in the background: leaving the app while it loads says nothing about the GPU.
+        defer { if wentToBackground { defaults.set(failures, forKey: key) } }
+        do {
+            let engine = try await createEngine(.gpu)
+            guard try await passesSelfTest(engine) else { return nil }
+            defaults.removeObject(forKey: key)
+            wentToBackground = false
+            return engine
+        } catch {
+            logger.warning("GPU not usable: \(error, privacy: .public)")
+            return nil
+        }
+    }
+
+    /// One tiny turn with text and audio. Some GPUs answer with random words and no error, so the reply itself
+    /// is checked. It also warms up the first real turn.
+    private func passesSelfTest(_ engine: Engine) async throws -> Bool {
+        let conversation = try await engine.createConversation(with: conversationConfig(selfTestInstruction))
+        defer { conversation.close() }
+        let silence = wav([Int16](repeating: 0, count: audioSampleRate / 3)[...])
+        var reply = ""
+        for try await chunk in conversation.sendMessageStream(
+            Message(of: .text(selfTestText), .audioData(silence)), maxOutputTokens: selfTestMaxTokens
+        ) {
+            for case .text(let piece) in chunk.contents { reply += piece }
+        }
+        if isSelfTestReply(reply) { return true }
+        logger.warning("GPU self-test reply: \(reply, privacy: .public)")
+        return false
     }
 
     /// Frees the engine's memory under pressure; the next turn reloads it.
@@ -412,16 +480,18 @@ final class TranslatorModel {
         let engine = try await loadedEngine()
         // Single-shot: a fresh conversation per turn keeps history out of the prompt.
         conversation = nil
-        let conversation = try await engine.createConversation(with: ConversationConfig(
-            systemMessage: Message(system, role: .system),
-            samplerConfig: try SamplerConfig(topK: 1, topP: 1.0, temperature: 0.0),
-            thinkingConfig: ThinkingConfig(enableThinking: false)
-        ))
+        let conversation = try await engine.createConversation(with: conversationConfig(system))
         self.conversation = conversation
         var out = ""
         var runaway = false
+        let clock = ContinuousClock()
+        let start = clock.now
+        var first: Duration = .zero
+        var tokens = 0
         do {
             for try await chunk in conversation.sendMessageStream(message) {
+                if tokens == 0 { first = clock.now - start }
+                tokens += 1
                 // cancel() may not interrupt prefill; drop anything that arrives after Stop.
                 if stopRequested || Task.isCancelled {
                     try? conversation.cancel()
@@ -439,6 +509,9 @@ final class TranslatorModel {
             // cancel() ends the stream with an error; that is expected after a stop.
             if !stopRequested && !Task.isCancelled { throw error }
         }
+        // Speed only, never the text (SPEC §10).
+        let backend = await engine.engineConfig.backend?.rawValue ?? "?"
+        logger.notice("Turn on \(backend, privacy: .public): first token \(first / .milliseconds(1), format: .fixed(precision: 0)) ms, total \((clock.now - start) / .milliseconds(1), format: .fixed(precision: 0)) ms, \(tokens) tokens")
         if runaway { throw Runaway() }
         return out
     }

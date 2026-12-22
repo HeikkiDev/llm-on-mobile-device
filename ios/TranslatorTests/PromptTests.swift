@@ -102,4 +102,14 @@ struct PromptTests {
         #expect(cleanTranslation("Spanish: hola", target: spanish, source: "Spanish: hello") == "Spanish: hola")
         #expect(cleanTranslation("Spanish: hola", target: spanish, source: "hello") == "hola")
     }
+
+    @Test func selfTestAcceptsOnlyTheTranslation() {
+        #expect(selfTestInstruction.contains("from Spanish into Urdu."))
+        #expect(isSelfTestReply("مجھے پانی چاہیے۔"))
+        #expect(isSelfTestReply("مجھے پانی چاہیے\n"))
+        #expect(!isSelfTestReply(""))
+        #expect(!isSelfTestReply("Necesito agua"))
+        #expect(!isSelfTestReply("设施设施设施设施"))
+        #expect(!isSelfTestReply("مجھے پانی чаہیے Steakmargin"))
+    }
 }

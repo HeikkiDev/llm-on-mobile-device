@@ -106,4 +106,15 @@ class PromptTest {
         assertEquals("Spanish: hola", cleanTranslation("Spanish: hola", spanish, "Spanish: hello"))
         assertEquals("hola", cleanTranslation("Spanish: hola", spanish, "hello"))
     }
+
+    @Test
+    fun selfTestAcceptsOnlyTheTranslation() {
+        assertTrue(SELF_TEST_INSTRUCTION.contains("from Spanish into Urdu."))
+        assertTrue(isSelfTestReply("مجھے پانی چاہیے۔"))
+        assertTrue(isSelfTestReply("مجھے پانی چاہیے\n"))
+        assertFalse(isSelfTestReply(""))
+        assertFalse(isSelfTestReply("Necesito agua"))
+        assertFalse(isSelfTestReply("设施设施设施设施"))
+        assertFalse(isSelfTestReply("مجھے پانی чаہیے Steakmargin"))
+    }
 }

@@ -137,3 +137,15 @@ func isRunaway(_ text: String) -> Bool {
     let tail = Array(text.suffix(80))
     return (1...20).contains { p in (p..<tail.count).allSatisfy { tail[$0] == tail[$0 - p] } }
 }
+
+/// The GPU engine must translate this before it is used (SPEC §5.2). "Water" is one word in Urdu, so any correct reply has it.
+let selfTestText = "Necesito agua"
+let selfTestMaxTokens = 32
+let selfTestInstruction = buildTextSystemInstruction(source: Languages.byCode("es")!, target: Languages.byCode("ur")!)
+
+/// Broken GPU output is a mix of scripts, so any letter that is not Arabic script fails too.
+func isSelfTestReply(_ reply: String) -> Bool {
+    reply.contains("پانی") && reply.unicodeScalars.allSatisfy {
+        !$0.properties.isAlphabetic || (0x0600...0x06FF).contains($0.value)
+    }
+}

@@ -4,6 +4,8 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.media.AudioManager
+import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,7 +36,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 
-private val BACKEND: Backend = Backend.CPU()
+private const val TAG = "Translator"
 private const val MAX_NUM_TOKENS = 4096
 private const val LOW_RAM_BYTES = 7_500_000_000L
 const val MAX_INPUT_CHARS = 1000
@@ -44,6 +46,8 @@ private const val LOW_VOLUME = 0.4f
 internal const val PREFS = "settings"
 private const val PREF_COWORKER = "coworker"
 private const val PREF_RECENTS = "recents"
+private const val PREF_GPU_FAILURES = "gpu_failures_"
+private const val MAX_GPU_FAILURES = 2
 
 sealed interface ModelStatus {
     data class Missing(val partialBytes: Long) : ModelStatus
@@ -224,21 +228,71 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // Call only on engineScope while holding the mutex.
-    private fun loadEngine(): Engine {
+    private suspend fun loadEngine(): Engine {
         engine?.let { return it }
-        val config = EngineConfig(
+        // Store the engine only after initialize() returns (never close a failed one).
+        val loaded = loadGpuEngine() ?: createEngine(Backend.CPU())
+        Log.i(TAG, "Engine loaded on ${loaded.engineConfig.backend?.name}")
+        engine = loaded
+        return loaded
+    }
+
+    private fun createEngine(backend: Backend) = Engine(
+        EngineConfig(
             modelPath = downloader.modelFile.absolutePath,
-            backend = BACKEND,
+            backend = backend,
             audioBackend = Backend.CPU(),
             maxNumTokens = MAX_NUM_TOKENS,
             cacheDir = getApplication<Application>().cacheDir.path,
         )
-        // Store the engine only after initialize() returns (never close a failed one).
-        return Engine(config).also {
-            it.initialize()
-            engine = it
+    ).apply { initialize() }
+
+    /** Null when the GPU can't be used on this phone: the caller then loads the CPU engine (§4.3). */
+    private suspend fun loadGpuEngine(): Engine? {
+        // Counted before the attempt and cleared only when it works, because a GPU driver can kill the whole
+        // process, which no catch sees. A failed attempt is slow too, so it isn't repeated on every launch.
+        // Updating the app starts again from zero.
+        val key = PREF_GPU_FAILURES + getApplication<Application>().run { packageManager.getPackageInfo(packageName, 0).lastUpdateTime }
+        val failures = prefs.getInt(key, 0)
+        if (failures >= MAX_GPU_FAILURES) return null
+        prefs.edit().putInt(key, failures + 1).commit()
+        try {
+            val gpu = createEngine(Backend.GPU())
+            var works = false
+            try {
+                works = passesSelfTest(gpu)
+            } finally {
+                if (!works) gpu.close()
+            }
+            if (works) prefs.edit().remove(key).apply()
+            return gpu.takeIf { works }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "GPU not usable", e)
+            return null
         }
     }
+
+    /**
+     * One tiny turn with text and audio. Without OpenCL the engine loads but the first reply fails, and some GPUs
+     * answer with random words and no error, so the reply itself is checked. It also warms up the first real turn.
+     */
+    private suspend fun passesSelfTest(engine: Engine): Boolean {
+        val contents = Contents.of(Content.Text(SELF_TEST_TEXT), Content.AudioBytes(wav(ShortArray(SAMPLE_RATE / 3))))
+        val reply = StringBuilder()
+        engine.createConversation(conversationConfig(SELF_TEST_INSTRUCTION)).use { conv ->
+            conv.sendMessageStream(contents, maxOutputToken = SELF_TEST_MAX_TOKENS).collect { reply.append(it.toString()) }
+        }
+        return isSelfTestReply(reply.toString()).also { if (!it) Log.w(TAG, "GPU self-test reply: $reply") }
+    }
+
+    /** Greedy and without thinking; the same for every inference. */
+    private fun conversationConfig(system: String) = ConversationConfig(
+        systemInstruction = Contents.of(system),
+        samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+        thinkingConfig = ThinkingConfig(enableThinking = false),
+    )
 
     // ---- Language ----
 
@@ -427,21 +481,19 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             val conv = mutex.withLock {
                 conversation?.close()
                 conversation = null
-                loadEngine().createConversation(
-                    ConversationConfig(
-                        systemInstruction = Contents.of(system),
-                        samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
-                        thinkingConfig = ThinkingConfig(enableThinking = false),
-                    )
-                ).also {
+                loadEngine().createConversation(conversationConfig(system)).also {
                     conversation = it
                     streaming = true
                 }
             }
             val out = StringBuilder()
             var runaway = false
+            val start = SystemClock.elapsedRealtime()
+            var firstMs = 0L
+            var tokens = 0
             try {
-                conv.sendMessageAsync(contents).collect { chunk ->
+                conv.sendMessageStream(contents).collect { chunk ->
+                    if (tokens++ == 0) firstMs = SystemClock.elapsedRealtime() - start
                     if (runaway) return@collect
                     out.append(chunk.toString())
                     if (isRunaway(out)) {
@@ -457,6 +509,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 streaming = false
             }
+            // Speed only, never the text (§10).
+            val totalMs = SystemClock.elapsedRealtime() - start
+            Log.i(TAG, "Turn on ${engine?.engineConfig?.backend?.name}: first token $firstMs ms, total $totalMs ms, $tokens tokens")
             ensureActive()
             if (runaway) throw Runaway()
             out.toString()

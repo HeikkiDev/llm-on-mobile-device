@@ -1,7 +1,7 @@
 # AGENTS.md
 
 **Project:** "Traductor Offline" (Offline Real-Time Translator), a voice conversation translator for a Spanish-only speaker (or English, when the UI is switched to English) and one coworker, forked from the minimalist on-device translator app. Runs Gemma 4 E2B
-(`gemma-4-E2B-it.litertlm` from `litert-community/gemma-4-E2B-it-litert-lm`, 2,588,147,712 bytes) locally with LiteRT-LM, CPU backend, thinking off; its audio encoder recognizes and translates speech, and system offline voices speak the result.
+(`gemma-4-E2B-it.litertlm` from `litert-community/gemma-4-E2B-it-litert-lm`, 2,588,147,712 bytes) locally with LiteRT-LM, GPU backend with automatic CPU fallback (SPEC.md §4.3), thinking off; its audio encoder recognizes and translates speech, and system offline voices speak the result.
 On first use the app downloads the model once from Hugging Face (pinned commit URL in SPEC.md §2.1); after that it is offline forever.
 Two native apps in this repo: `android/` (Kotlin + Jetpack Compose) and `ios/` (Swift + SwiftUI).
 
@@ -27,10 +27,10 @@ App/bundle ID and Android code package: `dev.heikki.translator`. UI strings: Spa
 
 Drive the real app UI, read the screen from the accessibility/UI tree (take coordinates from it, never guess them from a screenshot), and take screenshots as evidence. Uninstalling the app deletes the downloaded model; the next launch downloads it again through the app.
 
-Start with `scripts/ui-check.py ios|android [scenario ...|all]` (scenarios: `translate`, `airplane`, `kill-verifying`, `cellular`, `low-space`; see its header; builds, installs, drives the app, writes screenshots, UI trees and a PASS/FAIL `summary.md` to the gitignored `evidence/`; exit code 0 only if every check passed). It needs the model already installed by the app and the partner language picked once. Add a scenario there for any flow you check by hand more than once; use the commands below for anything it does not cover yet.
+Start with `scripts/ui-check.py ios|android [scenario ...|all]` (scenarios: `translate`, `stop`, `airplane`, `kill-verifying`, `cellular`, `low-space`; see its header; builds, installs, drives the app, writes screenshots, UI trees and a PASS/FAIL `summary.md` to the gitignored `evidence/`; exit code 0 only if every check passed). It needs the model already installed by the app and the partner language picked once. Add a scenario there for any flow you check by hand more than once; use the commands below for anything it does not cover yet.
 
 *Android emulator* (`ADB=~/Library/Android/sdk/platform-tools/adb`; JDK from Android Studio: `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`)
-- Start: `~/Library/Android/sdk/emulator/emulator -avd <avd> -no-snapshot-save -no-boot-anim` (list AVDs with `-list-avds`), then wait until `$ADB shell getprop sys.boot_completed` is `1`. Stop with `$ADB emu kill`.
+- Start: `~/Library/Android/sdk/emulator/emulator -avd <avd> -no-snapshot-save -no-boot-anim` (list AVDs with `-list-avds`), then wait until `$ADB shell getprop sys.boot_completed` is `1`. Stop with `$ADB emu kill`. The emulator draws the app's animations on the CPU, which can make a translation take minutes: before a test run `$ADB shell settings put global animator_duration_scale 0`, and afterwards `settings delete global animator_duration_scale`.
 - Install and launch: `./gradlew installDebug` in `android/`, then `$ADB shell am start -n dev.heikki.translator/.MainActivity` (`am force-stop` to restart).
 - Read the UI: `$ADB shell uiautomator dump /sdcard/ui.xml && $ADB shell cat /sdcard/ui.xml` (use `text`, `content-desc` and `bounds`).
 - Interact: `$ADB shell input tap <x> <y>`, `input text "Hello%sworld"` (`%s` is a space; tap the field first), `input keyevent KEYCODE_BACK`.

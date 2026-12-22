@@ -118,3 +118,12 @@ fun isRunaway(text: CharSequence): Boolean {
     val tail = text.subSequence(text.length - 80, text.length)
     return (1..20).any { p -> (p until tail.length).all { tail[it] == tail[it - p] } }
 }
+
+/** The GPU engine must translate this before it is used (§4.3). "Water" is one word in Urdu, so any correct reply has it. */
+const val SELF_TEST_TEXT = "Necesito agua"
+const val SELF_TEST_MAX_TOKENS = 32
+val SELF_TEST_INSTRUCTION = buildTextSystemInstruction(Languages.spanish, Languages.byCode("ur")!!)
+
+/** Broken GPU output is a mix of scripts, so any letter that is not Arabic script fails too. */
+fun isSelfTestReply(reply: String): Boolean =
+    "پانی" in reply && reply.all { !it.isLetter() || Character.UnicodeScript.of(it.code) == Character.UnicodeScript.ARABIC }
