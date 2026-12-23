@@ -25,6 +25,23 @@ class PromptTest {
     }
 
     @Test
+    fun noSpeechMarkerIsAskedForAndRecognized() {
+        assertTrue(SPEECH_SYSTEM_INSTRUCTION.endsWith("output only: $NO_SPEECH_MARKER"))
+        assertTrue(buildSpeechPrompt(spanish, punjabiPk).endsWith("output only: $NO_SPEECH_MARKER"))
+        assertTrue(isNoSpeech("[SILENCE]"))
+        assertTrue(isNoSpeech("[SILENCE]\nUrdu: خاموشی"))
+        assertTrue(isNoSpeech("Urdu: [SILENCE]"))
+        // Real words, even about silence, are speech.
+        assertFalse(isNoSpeech("No\nUrdu: نہیں"))
+        assertFalse(isNoSpeech("Silencio\nEnglish: Silence"))
+        assertFalse(isNoSpeech(""))
+        // Never shown while it streams in.
+        assertTrue(isNoSpeech("Urdu: [SIL", final = false))
+        assertFalse(isNoSpeech("Urdu: [SIL"))
+        assertFalse(isNoSpeech("Trae [dos] cajas", final = false))
+    }
+
+    @Test
     fun detectionPromptListsCodes() {
         val prompt = buildDetectionPrompt(listOf(urdu, spanish))
         assertTrue(prompt.contains("nothing else: ur, es."))

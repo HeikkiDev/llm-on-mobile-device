@@ -468,6 +468,7 @@ final class TranslatorModel {
         let raw: String
         do {
             raw = try await infer(system: system, message: message) { partial in
+                if isNoSpeech(partial, isFinal: false) { return }
                 let (transcript, translation) = split(partial, false)
                 updateTurn(id) { $0.transcript = transcript; $0.translation = translation }
             }
@@ -491,6 +492,12 @@ final class TranslatorModel {
                 return done
             }
             activity = .idle
+            return
+        }
+        if isNoSpeech(raw) {
+            turns.removeAll { $0.id == id }
+            activity = .idle
+            self.message = nothingHeard
             return
         }
         let (transcript, translation) = split(raw, true)

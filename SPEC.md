@@ -365,11 +365,16 @@ All prompts reference languages by their **English name** (what the model unders
 ```
 Transcribe the following speech segment in {SOURCE}, then translate it into {TARGET}.
 When formatting the answer, first output the transcription in {SOURCE}, then one newline, then output the string '{TARGET}: ', then the translation in {TARGET}.
+If there is no speech in the audio, output only: [SILENCE]
 ```
+(a language's `scriptHint` goes before the last line)
 - The user's turn: `SOURCE = Spanish`, `TARGET = <coworker language>`.
 - Coworker's turn: `SOURCE = <coworker language>`, `TARGET = Spanish`.
 - Parser `parseSpeechTranslation(raw, target) -> (transcript, translation)`: split at the first newline; strip the `"{TARGET}: "` label (case-insensitive, also accepts the native/Spanish name); clean with `cleanTranslation` (§6.5). If there is no newline/label, treat the whole output as the translation and the transcript as empty.
-- System instruction: `You are a speech translation engine. Follow the requested output format exactly. Never add explanations.`
+- System instruction: `You are a speech translation engine. Follow the requested output format exactly. Never add explanations. If the audio has no speech, output only: [SILENCE]`
+- **Clips without speech** still reach the model: a noise can pass for speech, and a manual stop always sends the audio, because a quiet voice may stay under the VAD threshold. Without the `[SILENCE]` line the model repeated its own prompt or invented a sentence ("Puedo ayudarte"), on GPU and CPU. When the answer contains the marker (`isNoSpeech`), the bubble is removed and the app says "No he oído nada".
+  - Measured on a Mac with the app's model and prompts: 15 clips of silence and noise in 2 directions, and 59 of synthetic speech, mostly single words. Before: 0 of 30 recognized as silence. Now: 29 of 30 on the GPU and 30 of 30 on the CPU; real speech taken for silence: 1 of 59 on the GPU, 0 of 59 on the CPU.
+  - The wording matters. `NO SPEECH` as the marker swallowed a spoken "No"; asking at the start of the prompt swallowed "Sí" and "Agua"; asking only once missed a third of the noises.
 
 **B. Language detection** (one audio clip, coworker side). User message = this text, then the audio:
 ```
@@ -565,7 +570,7 @@ Both:
 ## 11. Testing and acceptance criteria
 
 Unit tests (JVM / XCTest, no model):
-- Prompt builders contain the right source/target English names, script hints and the audio instruction text.
+- Prompt builders contain the right source/target English names, script hints and the audio instruction text; `isNoSpeech` recognizes the marker and leaves real words alone.
 - `parseSpeechTranslation`: normal, missing label, label with native/Spanish name, extra blank lines, quotes, no newline.
 - `parseDetectedLanguage`: exact code, uppercase, with punctuation, English name, `unknown`, garbage → null.
 - `cleanTranslation` strips labels/quotes and leaves normal text untouched; `isRunaway` catches loops and leaves normal text alone.

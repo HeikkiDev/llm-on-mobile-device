@@ -463,6 +463,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         var raw = ""
         try {
             raw = infer(system, contents) { partial ->
+                if (isNoSpeech(partial, final = false)) return@infer
                 val (transcript, translation) = split(partial, false)
                 updateTurn(id) { it.copy(transcript = transcript, translation = translation) }
             }
@@ -487,6 +488,12 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                     },
                     activity = Activity.Idle,
                 )
+            }
+            return
+        }
+        if (isNoSpeech(raw)) {
+            _state.update { s ->
+                s.copy(turns = s.turns.filterNot { it.id == id }, activity = Activity.Idle, message = text(R.string.nothing_heard))
             }
             return
         }

@@ -4,8 +4,15 @@ import java.util.Locale
 
 // Prompts (SPEC §6.3). Languages are named in English, which the model follows best.
 
+/**
+ * The model's answer to a clip without speech. Asked for twice (instruction and prompt): without it, the model
+ * repeats its own prompt or invents a sentence. In brackets, and not "NO SPEECH", which swallowed a spoken "No".
+ */
+const val NO_SPEECH_MARKER = "[SILENCE]"
+
 const val SPEECH_SYSTEM_INSTRUCTION =
-    "You are a speech translation engine. Follow the requested output format exactly. Never add explanations."
+    "You are a speech translation engine. Follow the requested output format exactly. Never add explanations. " +
+        "If the audio has no speech, output only: $NO_SPEECH_MARKER"
 
 const val DETECTION_SYSTEM_INSTRUCTION = "You identify spoken languages. Answer with a single code."
 
@@ -15,6 +22,17 @@ fun buildSpeechPrompt(source: Language, target: Language): String = buildString 
     append("When formatting the answer, first output the transcription in ${source.englishName}, then one newline, ")
     append("then output the string '${target.englishName}: ', then the translation in ${target.englishName}.")
     listOfNotNull(source.scriptHint, target.scriptHint).forEach { append("\n").append(it) }
+    append("\nIf there is no speech in the audio, output only: $NO_SPEECH_MARKER")
+}
+
+/**
+ * True when the model heard no speech; it may write the marker after a label ("Urdu: [SILENCE]").
+ * While streaming ([final] = false) also when the text ends in the start of the marker, so it is never shown.
+ */
+fun isNoSpeech(raw: String, final: Boolean = true): Boolean {
+    if (NO_SPEECH_MARKER in raw) return true
+    val bracket = raw.lastIndexOf('[')
+    return !final && bracket >= 0 && NO_SPEECH_MARKER.startsWith(raw.substring(bracket))
 }
 
 /** Prompt A1: the model card's speech-recognition (ASR) template. The audio goes after this text. */
