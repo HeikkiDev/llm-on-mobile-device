@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -60,6 +61,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -164,7 +166,20 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
+        // Larger than the default, to be seen at a glance in sunlight.
+        snackbarHost = {
+            SnackbarHost(snackbar) { data ->
+                Snackbar(Modifier.padding(12.dp), shape = RoundedCornerShape(24.dp)) {
+                    Text(
+                        data.visuals.message,
+                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             when {

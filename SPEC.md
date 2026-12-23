@@ -473,7 +473,8 @@ Theming: Android `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive
 - The list auto-scrolls to the newest bubble. The newest bubble's translation uses the largest text style. User bubbles are labelled "Yo", coworker bubbles "Compañero".
 - **Writing mode** (`⌨ Escribir`): a bottom sheet with a text field + "Traducir" (prompt C, §6.3). The result appears as a normal bubble and is spoken aloud like a voice turn.
 - **Nueva** clears the in-memory conversation (confirm with a small dialog). The conversation is also lost when the app process dies — by design (privacy, simplicity).
-- **Errors** in plain Spanish inside the bubble with a "Reintentar" button (re-runs the last audio, kept in memory until the next turn): "No he entendido, repite más despacio", "No he oído nada", "Falta permiso de micrófono".
+- **Errors** in plain Spanish inside the bubble with a "Reintentar" button (re-runs the last audio, kept in memory until the next turn): "No he entendido, repite más despacio", "Falta permiso de micrófono".
+- **Short notices** without a bubble ("No he oído nada", "Eso parece español…"): large bold text on a solid, inverted background for a few seconds, so they are seen at a glance in sunlight. In the middle of the screen on iOS, a snackbar at the bottom on Android.
 - Screen kept on while the conversation screen is visible.
 - Supports any orientation and display shape; controls reflow from the available width and height when the display resizes (when wider than tall, the mic buttons get more compact so the conversation keeps room).
 - Accessibility: minimum 64 dp touch targets on primary actions (gloves), Dynamic Type / font scaling, TalkBack/VoiceOver labels in the UI language, live region announcement when a translation completes (once, not per token), content descriptions for 🔊/🎤 buttons, high contrast in sunlight (glass only on controls).
