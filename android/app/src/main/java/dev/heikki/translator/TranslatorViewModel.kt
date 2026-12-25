@@ -86,6 +86,13 @@ sealed interface Activity {
     data class Speaking(val turnId: Long) : Activity
 }
 
+/** Stopping playback or inference never requires access to the microphone. */
+fun Activity.startsRecording(side: Side, speakingSide: Side?, detecting: Boolean): Boolean = when (this) {
+    Activity.Idle -> true
+    is Activity.Speaking -> detecting || side != speakingSide
+    else -> false
+}
+
 enum class DetectSheet { Ask, Failed }
 
 data class UiState(
@@ -110,7 +117,12 @@ data class UiState(
     val lowVolume: Boolean = false,
     /** Short notice shown once in a snackbar. */
     val message: String? = null,
-)
+) {
+    val canChangeLanguage: Boolean get() = activity is Activity.Idle || activity is Activity.Speaking
+    val speakingSide: Side? get() = (activity as? Activity.Speaking)?.let { speaking ->
+        turns.lastOrNull { it.id == speaking.turnId }?.side
+    }
+}
 
 /** Only the failed turn that owns the retained input can be retried, in its original direction. */
 fun Turn.canRetry(retryId: Long?, user: Language, coworker: Language?): Boolean =
@@ -162,7 +174,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(
         UiState(
             lowRam = isLowRam(app),
-            coworker = Languages.byCode(prefs.getString(PREF_COWORKER, null)),
+            coworker = savedCoworker(),
             recents = Languages.decodeRecents(prefs.getString(PREF_RECENTS, null)).mapNotNull { Languages.byCode(it) },
         )
     )
@@ -336,16 +348,29 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Language ----
 
+    private fun savedCoworker() =
+        Languages.byCode(prefs.getString(PREF_COWORKER, null))?.takeUnless { it == userLanguage() }
+
+    /** The system can switch the UI language while this view model survives activity recreation. */
+    fun refreshLanguage() {
+        val saved = savedCoworker()
+        if (saved != _state.value.coworker) {
+            _state.update { it.copy(coworker = saved, confirmLanguage = null, hint = null) }
+        }
+    }
+
     fun setCoworker(language: Language) {
+        if (language == userLanguage()) return
         val recents = Languages.pushRecent(_state.value.recents.map { it.code }, language.code)
         prefs.edit()
             .putString(PREF_COWORKER, language.code)
             .putString(PREF_RECENTS, Languages.encodeRecents(recents))
             .apply()
-        _state.update { s -> s.copy(coworker = language, recents = recents.mapNotNull { Languages.byCode(it) }) }
+        _state.update { s -> s.copy(coworker = language, confirmLanguage = null, recents = recents.mapNotNull { Languages.byCode(it) }) }
     }
 
     fun openDetection() {
+        if (!_state.value.canChangeLanguage) return
         if (_state.value.activity !is Activity.Idle) stopSpeaking()
         _state.update { it.copy(detectSheet = DetectSheet.Ask, confirmLanguage = null) }
     }
@@ -367,7 +392,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             is Activity.Translating -> if (activity.side == side) stop()
             is Activity.Speaking -> {
                 // Barge-in: the other side answers right away; the same side's button just stops the voice.
-                val speakingSide = _state.value.turns.firstOrNull { it.id == activity.turnId }?.side
+                val speakingSide = _state.value.speakingSide
                 stopSpeaking()
                 if (speakingSide != side || detecting) listen(side, detecting)
             }

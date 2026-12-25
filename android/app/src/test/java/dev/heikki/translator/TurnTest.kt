@@ -26,4 +26,23 @@ class TurnTest {
         assertTrue(answer.canRetry(7L, es, ur))
         assertFalse(answer.canRetry(7L, ur, es))
     }
+
+    @Test
+    fun onlyARecordingNeedsMicPermission() {
+        assertTrue(Activity.Idle.startsRecording(Side.Me, null, false))
+        assertFalse(Activity.Translating(Side.Me).startsRecording(Side.Me, null, false))
+        val playback = Activity.Speaking(7L)
+        assertFalse(playback.startsRecording(Side.Me, Side.Me, false))
+        assertTrue(playback.startsRecording(Side.Coworker, Side.Me, false))
+        assertTrue(playback.startsRecording(Side.Me, Side.Me, true))
+    }
+
+    @Test
+    fun activeCaptureAndInferenceLockLanguageChanges() {
+        assertTrue(UiState().canChangeLanguage)
+        assertTrue(UiState(activity = Activity.Speaking(7L)).canChangeLanguage)
+        assertFalse(UiState(activity = Activity.Listening(Side.Me)).canChangeLanguage)
+        assertFalse(UiState(activity = Activity.Translating(Side.Me)).canChangeLanguage)
+        assertFalse(UiState(activity = Activity.Detecting).canChangeLanguage)
+    }
 }

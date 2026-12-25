@@ -52,6 +52,7 @@ struct ContentView: View {
                     Button { UserDefaults.standard.set(UILanguage.english ? "es" : "en", forKey: UILanguage.key) } label: {
                         Text("EN").fontWeight(.bold)
                     }
+                    .disabled(!model.canChangeLanguage)
                     .accessibilityLabel("Cambiar la app a inglés")
                 }
             }
@@ -254,7 +255,7 @@ private struct ConversationView: View {
                     if let last = model.turns.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
             }
-            .safeAreaInset(edge: .top) { header(coworker) }
+            .safeAreaInset(edge: .top) { header(coworker).disabled(!model.canChangeLanguage) }
             .safeAreaInset(edge: .bottom) { controls(wideLayout: wideLayout) }
         }
         .modifier(PrivateWhenInactive())
@@ -576,6 +577,7 @@ private struct ConfirmBanner: View {
                     onChange()
                 }
                 .buttonStyle(.bordered)
+                .disabled(!model.canChangeLanguage)
             }
             .controlSize(.large)
         }

@@ -98,7 +98,15 @@ final class TranslatorModel {
             UIApplication.shared.isIdleTimerDisabled = busy
         }
     }
-    private(set) var coworker: Language?
+    private var savedCoworker: Language?
+    var coworker: Language? { savedCoworker == Languages.user ? nil : savedCoworker }
+
+    var canChangeLanguage: Bool {
+        switch activity {
+        case .idle, .speaking: true
+        default: false
+        }
+    }
     private(set) var recents: [Language] = []
     private(set) var turns: [Turn] = []
     private(set) var retryID: Int?
@@ -142,7 +150,7 @@ final class TranslatorModel {
 
     init() {
         let defaults = UserDefaults.standard
-        coworker = Languages.byCode(defaults.string(forKey: coworkerKey))
+        savedCoworker = Languages.byCode(defaults.string(forKey: coworkerKey))
         recents = Languages.decodeRecents(defaults.string(forKey: recentsKey)).compactMap { Languages.byCode($0) }
         if downloader.isModelValid() { load() } else { showMissing() }
     }
@@ -345,11 +353,13 @@ final class TranslatorModel {
         let codes = Languages.pushRecent(recents.map(\.code), language.code)
         UserDefaults.standard.set(language.code, forKey: coworkerKey)
         UserDefaults.standard.set(Languages.encodeRecents(codes), forKey: recentsKey)
-        coworker = language
+        savedCoworker = language
+        confirmLanguage = nil
         recents = codes.compactMap { Languages.byCode($0) }
     }
 
     func openDetection() {
+        guard canChangeLanguage else { return }
         if activity != .idle { stopSpeaking() }
         detectSheet = .ask
         confirmLanguage = nil
