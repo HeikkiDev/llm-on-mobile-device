@@ -47,6 +47,11 @@ func requiredFreeBytes(downloaded: Int64) -> Int64 {
     max(Model.sizeBytes - downloaded, 0) + freeSpaceMarginBytes
 }
 
+/// An unknown length is allowed. Stop oversized transfers before waiting for a full temporary file.
+func exceedsModelSize(written: Int64, expected: Int64) -> Bool {
+    written > Model.sizeBytes || expected > Model.sizeBytes
+}
+
 /// Disk write failures are not network failures: say so instead of "No connection".
 func downloadError(for error: URLError) -> DownloadError {
     switch error.code {
@@ -121,6 +126,10 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
 
             let config = URLSessionConfiguration.default
             config.allowsExpensiveNetworkAccess = allowExpensive
+            config.httpShouldSetCookies = false
+            config.httpCookieStorage = nil
+            config.urlCredentialStorage = nil
+            config.urlCache = nil
             config.timeoutIntervalForRequest = 30
             let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
             defer { session.finishTasksAndInvalidate() }
@@ -149,12 +158,10 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
             }
         }
         do {
+            // Mark before publishing so a backup exclusion failure never leaves an installed file.
+            try excludeFromBackup(partURL)
             try? FileManager.default.removeItem(at: modelURL)
             try FileManager.default.moveItem(at: partURL, to: modelURL)
-            var url = modelURL
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try url.setResourceValues(values)
         } catch {
             throw DownloadError.saveFailed
         }
@@ -188,6 +195,11 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
                     totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        if exceedsModelSize(written: totalBytesWritten, expected: totalBytesExpectedToWrite) {
+            run.withLock { $0.finishError = DownloadError.corrupted }
+            downloadTask.cancel()
+            return
+        }
         let report: (@Sendable (Int64) -> Void)? = run.withLock { state in
             state.bytes = totalBytesWritten
             let now = Date()
@@ -208,6 +220,7 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
             failure = DownloadError.corrupted
         } else {
             do {
+                try excludeFromBackup(location)
                 try? FileManager.default.removeItem(at: partURL)
                 try FileManager.default.moveItem(at: location, to: partURL)
             } catch {
@@ -223,10 +236,10 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
             return (state.continuation, state.finishError, state.bytes)
         }
         guard let continuation else { return }
-        guard let error = error as? URLError else {
-            if let finishError { continuation.resume(throwing: finishError) } else { continuation.resume() }
-            return
-        }
+        // An intentional size-limit cancellation must not be resumed as a user pause.
+        if let finishError { return continuation.resume(throwing: finishError) }
+        guard let error else { return continuation.resume() }
+        guard let error = error as? URLError else { return continuation.resume(throwing: DownloadError.saveFailed) }
         if let data = error.downloadTaskResumeData { saveResume(data, bytes: bytes) }
         if error.code == .cancelled {
             continuation.resume(throwing: CancellationError())
@@ -234,6 +247,13 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
             continuation.resume(throwing: downloadError(for: error))
         }
     }
+}
+
+private func excludeFromBackup(_ file: URL) throws {
+    var url = file
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try url.setResourceValues(values)
 }
 
 private func fileSize(_ url: URL) -> Int64? {

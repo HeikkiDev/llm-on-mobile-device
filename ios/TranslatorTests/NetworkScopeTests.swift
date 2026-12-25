@@ -50,6 +50,13 @@ struct NetworkScopeTests {
 }
 
 struct DownloaderTests {
+    @Test func transferSizeIsBoundedEvenWithoutContentLength() {
+        #expect(!exceedsModelSize(written: Model.sizeBytes, expected: -1))
+        #expect(!exceedsModelSize(written: 1, expected: Model.sizeBytes))
+        #expect(exceedsModelSize(written: 1, expected: Model.sizeBytes + 1))
+        #expect(exceedsModelSize(written: Model.sizeBytes + 1, expected: -1))
+    }
+
     @Test func serverErrorsAskToTryLater() {
         // The text follows the simulator's language (Spanish or English), so check the shape, not the words.
         #expect(httpErrorMessage(503).contains("(HTTP 503)"))

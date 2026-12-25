@@ -37,6 +37,35 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun oversizedPartialRequiresFreshDownloadAndConsent() {
+        val oversized = MODEL_SIZE_BYTES + 1
+        assertTrue(needsNetwork(oversized))
+        assertEquals(0L, usablePartial(oversized))
+        assertEquals(requiredFreeBytes(0), requiredFreeBytes(oversized))
+    }
+
+    @Test
+    fun onlyAppendAnExactRangeForThisModel() {
+        val end = MODEL_SIZE_BYTES - 1
+        assertTrue(validSuffix("bytes 12-$end/$MODEL_SIZE_BYTES", 12))
+        assertTrue(validSuffix("bytes $end-$end/$MODEL_SIZE_BYTES", end))
+        assertFalse(validSuffix("bytes 11-$end/$MODEL_SIZE_BYTES", 12))
+        assertFalse(validSuffix("bytes 12-$end/*", 12))
+        assertFalse(validSuffix("bytes 12-15/$MODEL_SIZE_BYTES", 12))
+        assertFalse(validSuffix(null, 12))
+    }
+
+    @Test
+    fun oversizedChunkIsRejectedBeforeWriting() {
+        val output = ByteArrayOutputStream()
+        val done = runBlocking {
+            copyChunks(ByteArrayInputStream(ByteArray(3)), output, MODEL_SIZE_BYTES - 2) {}
+        }
+        assertTrue(done > MODEL_SIZE_BYTES)
+        assertEquals(0, output.size())
+    }
+
+    @Test
     fun serverErrorsAskToTryLater() {
         assertEquals(R.string.server_unavailable, httpError(503).text)
         assertEquals(listOf<Any>(503), httpError(503).args.toList())
