@@ -7,36 +7,40 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class AudioRecorderTest {
-    private fun feed(gate: SpeechGate, rms: Double, ms: Int): GateEvent {
-        var event = GateEvent.Continue
-        repeat(ms / FRAME_MS) { event = gate.accept(rms).takeIf { event == GateEvent.Continue } ?: event }
-        return event
-    }
+    private fun feed(gate: SpeechGate, rms: Double, ms: Int) = repeat(ms / FRAME_MS) { gate.accept(rms) }
+
+    private fun samples(gate: SpeechGate) = ShortArray(gate.frames * FRAME_SAMPLES)
 
     @Test
-    fun silenceOnlyIsNoSpeechAfterTimeout() {
-        val gate = SpeechGate()
-        assertEquals(GateEvent.Continue, feed(gate, 50.0, NO_SPEECH_TIMEOUT_MS - 2 * FRAME_MS))
-        assertEquals(GateEvent.NoSpeech, feed(gate, 50.0, 4 * FRAME_MS))
-    }
-
-    @Test
-    fun stopsAfterSilenceWindowNotDuringShortPauses() {
+    fun longPauseWhileHoldingKeepsBothParts() {
         val gate = SpeechGate()
         feed(gate, 50.0, 600)
-        assertEquals(GateEvent.Continue, feed(gate, 3000.0, 2000))
-        assertEquals(GateEvent.Continue, feed(gate, 50.0, 1500)) // a natural pause
-        assertEquals(GateEvent.Continue, feed(gate, 3000.0, 1000))
-        assertEquals(GateEvent.Continue, feed(gate, 50.0, SILENCE_TO_STOP_MS - 3 * FRAME_MS))
-        assertEquals(GateEvent.Stop, feed(gate, 50.0, 5 * FRAME_MS))
+        feed(gate, 3000.0, 2000)
+        feed(gate, 50.0, 5000)
+        feed(gate, 3000.0, 1000)
+        val keptMs = gate.keptRange(gate.frames * FRAME_SAMPLES).count() * 1000 / SAMPLE_RATE
+        assertTrue("kept $keptMs ms", keptMs in 8000..8600)
     }
 
     @Test
-    fun longSpeechNeverStopsBeforeLimit() {
+    fun quickTapIsTooShortButLongerQuietHoldKeepsAudio() {
         val gate = SpeechGate()
-        feed(gate, 50.0, 300)
-        assertEquals(GateEvent.Continue, feed(gate, 3000.0, 20_000))
-        assertEquals(GateEvent.Stop, feed(gate, 3000.0, MAX_RECORDING_MS))
+        feed(gate, 50.0, 100 + RELEASE_TAIL_MS)
+        assertEquals(Recording.TooShort, gate.recording(samples(gate)))
+        feed(gate, 50.0, 700)
+        // A quiet speaker may stay under the VAD threshold: the audio is sent anyway.
+        val quiet = gate.recording(samples(gate)) as Recording.Speech
+        assertEquals(44 + 2 * gate.frames * FRAME_SAMPLES, quiet.wav.size)
+        assertEquals(false, quiet.heardSpeech)
+    }
+
+    @Test
+    fun oneShortWordIsNotTooShort() {
+        val gate = SpeechGate()
+        feed(gate, 50.0, 90)
+        feed(gate, 3000.0, 240)
+        feed(gate, 50.0, RELEASE_TAIL_MS)
+        assertTrue((gate.recording(samples(gate)) as Recording.Speech).heardSpeech)
     }
 
     @Test
@@ -44,7 +48,7 @@ class AudioRecorderTest {
         val gate = SpeechGate()
         feed(gate, 50.0, 3000)
         feed(gate, 3000.0, 1500)
-        feed(gate, 50.0, SILENCE_TO_STOP_MS)
+        feed(gate, 50.0, 2500)
         val total = gate.frames * FRAME_SAMPLES
         val range = gate.keptRange(total)
         val keptMs = (range.last + 1 - range.first) * 1000 / SAMPLE_RATE

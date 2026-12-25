@@ -25,8 +25,8 @@ The user is a Spanish-only speaker who works on construction sites in Spain. The
 
 The app lets the user and **one** coworker hold a fluid, spoken back-and-forth conversation, face to face, with the phone in the user's hand:
 
-1. The user taps **"Hablo yo"**, speaks Spanish, the phone **says it aloud** in the coworker's language.
-2. The user taps **"Habla él"** (or hands the phone over), the coworker speaks his language, the phone **says it aloud in Spanish**.
+1. The user holds **"Hablo yo"** while speaking Spanish, the phone **says it aloud** in the coworker's language.
+2. The user holds **"Habla él"** (or hands the phone over) while the coworker speaks his language, the phone **says it aloud in Spanish**.
 3. Repeat. Typing remains available as a secondary option.
 
 Success = the user can use it **without reading instructions, with gloves, in a noisy site, without internet**, and never has to pick the language again once it's set.
@@ -224,7 +224,7 @@ If `1.5.0-beta02` causes problems, fall back to the BOM's `1.4.0` and keep only 
 
 ### 4.2 Manifest
 
-- Permissions, **exactly**: `INTERNET` (only for the one-time download), `ACCESS_NETWORK_STATE` (cellular/metered warning), `RECORD_AUDIO` (runtime permission, asked on the first mic tap, §7.1). No `VIBRATE`, no `FOREGROUND_SERVICE*`, no `POST_NOTIFICATIONS`, no Bluetooth or storage permissions.
+- Permissions, **exactly**: `INTERNET` (only for the one-time download), `ACCESS_NETWORK_STATE` (cellular/metered warning), `RECORD_AUDIO` (runtime permission, asked on the first mic press, §7.1). No `VIBRATE`, no `FOREGROUND_SERVICE*`, no `POST_NOTIFICATIONS`, no Bluetooth or storage permissions.
 - `<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>` (Android 11+ package visibility, required to bind the system TTS engine). Not a permission.
 - `android:usesCleartextTraffic="false"` (HTTPS only).
 - GPU inference needs exactly the two `uses-native-library` entries from the skill inside `<application>` (`libvndksupport.so`, `libOpenCL.so`, `android:required="false"`). They are not permissions, and phones without them still install the app and use the CPU.
@@ -345,7 +345,7 @@ From the Gemma 4 model card ([google/gemma-4-E2B-it](https://huggingface.co/goog
 - `audioBackend = CPU` on both platforms (§4.3, §5.2); `visionBackend` stays unset.
 - Audio content: Android `Content.AudioBytes(wavBytes)`; iOS `Content.audioFile(path)`. Each recording is a **16 kHz, mono, 16-bit PCM WAV** in the cache dir, passed to the model and **deleted right after inference**.
 - **Single-shot conversations** (fresh `Conversation` per turn, no history in the prompt), thinking off, greedy sampling.
-- **Backend:** GPU, or CPU when the GPU can't be used (§4.3). Target: **< 4 s from end of recording to start of spoken output** for a 5-second sentence; the silence wait (§7.1) comes on top, and tapping to stop skips it. MTP speculative decoding (GPU-only) is the next lever if it is still too slow. Not a hard gate.
+- **Backend:** GPU, or CPU when the GPU can't be used (§4.3). Target: **< 4 s from end of recording to start of spoken output** for a 5-second sentence; the end of recording is the release of the button plus 0.3 s (§7.1). MTP speculative decoding (GPU-only) is the next lever if it is still too slow. Not a hard gate.
 - **Backends compared on a Mac** (M1, 16 GB, LiteRT-LM 0.21.0, 2026-12-22, a 3.5 s Spanish voice turn into Urdu; median of 3). It shows the trend only: the Mac's GPU path is WebGPU, not the phones' OpenCL or Metal. iPhone 17 Pro numbers are in README; **no Android phone has been measured**.
 
   | Backend | First token | Whole turn | Decode tok/s | Memory (footprint) |
@@ -372,7 +372,7 @@ If there is no speech in the audio, output only: [SILENCE]
 - Coworker's turn: `SOURCE = <coworker language>`, `TARGET = Spanish`.
 - Parser `parseSpeechTranslation(raw, target) -> (transcript, translation)`: split at the first newline; strip the `"{TARGET}: "` label (case-insensitive, also accepts the native/Spanish name); clean with `cleanTranslation` (§6.5). If there is no newline/label, treat the whole output as the translation and the transcript as empty.
 - System instruction: `You are a speech translation engine. Follow the requested output format exactly. Never add explanations. If the audio has no speech, output only: [SILENCE]`
-- **Clips without speech** still reach the model: a noise can pass for speech, and a manual stop always sends the audio, because a quiet voice may stay under the VAD threshold. Without the `[SILENCE]` line the model repeated its own prompt or invented a sentence ("Puedo ayudarte"), on GPU and CPU. When the answer contains the marker (`isNoSpeech`), the bubble is removed and the app says "No he oído nada".
+- **Clips without speech** still reach the model: every hold is sent, because a quiet voice may stay under the VAD threshold. Without the `[SILENCE]` line the model repeated its own prompt or invented a sentence ("Puedo ayudarte"), on GPU and CPU. When the answer contains the marker or starts by repeating the prompt (`isNoSpeech`), the bubble is removed and the app says "No he oído nada".
   - Measured on a Mac with the app's model and prompts: 15 clips of silence and noise in 2 directions, and 59 of synthetic speech, mostly single words. Before: 0 of 30 recognized as silence. Now: 29 of 30 on the GPU and 30 of 30 on the CPU; real speech taken for silence: 1 of 59 on the GPU, 0 of 59 on the CPU.
   - The wording matters. `NO SPEECH` as the marker swallowed a spoken "No"; asking at the start of the prompt swallowed "Sí" and "Agua"; asking only once missed a third of the noises.
 
@@ -405,14 +405,19 @@ The result is always a user bubble ("Yo ⌨") and is spoken in the coworker's la
 
 ## 7. Voice I/O
 
-### 7.1 Recording ("tap to talk, auto-stop on silence")
-- **Tap** a mic button → haptic + short visual "Escuchando…" + live level meter → speak → recording **stops automatically after 2.5 s of silence** (constant, tunable between 2 and 3 s) following detected speech, so natural pauses mid-sentence don't end the turn, or when the user **taps again**, or at 30 s.
-- If no speech is detected within 8 s → cancel silently with "No he oído nada" and no inference.
-- Silence detection: a tiny energy-based VAD in the recorder (RMS per 30 ms frame vs an adaptive noise floor that follows the quietest frames and only adapts on non-speech frames; "speech" when 3 consecutive frames have RMS > max(floor × factor, minimum)). No ML VAD, no extra library. Constants are tuned in W5; **tap-to-stop always works** regardless of VAD.
+### 7.1 Recording ("hold to talk")
+- **Hold** a mic button → haptic + "Escuchando…" + live level meter → speak → **release** to translate. Recording lasts while the finger is down, also if it slides off the button, and stops by itself only at 30 s. A pause never ends the turn, and noise never keeps it open.
+- **The microphone must open fast** (people speak as they press): nothing slow between the press and the recording, and it is opened off the main thread. iPhone 17 Pro, real finger to recording: 0.24–0.31 s. Two things made it over 1 s there: SwiftUI's gestures report a held finger only after 0.78 s (UIKit's recognizer: 0.01 s), and setting the audio session's category on every press took 0.2–1.2 s with the screen frozen.
+- Recording goes on for **0.3 s after the release** (`releaseTailMs`), because people let go on the last syllable.
+- **A tap** (less than 0.5 s and no speech heard) sends nothing and says "Mantén pulsado para hablar". Same after the first press, which only asks for the permission.
+- If the system cancels the touch (a call, leaving the app), it counts as a release: a recording can't be left running.
+- **TalkBack, VoiceOver and keyboards can't hold a button:** for them one activation starts and the next one ends.
+- Speech detection: a tiny energy-based VAD in the recorder (RMS per 30 ms frame vs an adaptive noise floor that follows the quietest frames and only adapts on non-speech frames; "speech" when 3 consecutive frames have RMS > max(floor × factor, minimum)). It never ends a recording; it only trims, and tells a tap from a short word. No ML VAD, no extra library. Constants are tuned in W5.
+- A hold without detected speech is still sent for translation, because a quiet voice may stay under the threshold (§6.3 `[SILENCE]`). Language detection says "No he oído nada" instead: the model names a language even for silence.
 - Trim leading/trailing silence before sending (fewer audio tokens = faster).
-- Android: `AudioRecord` (`MediaRecorder.AudioSource.VOICE_RECOGNITION`, 16 kHz, mono, `ENCODING_PCM_16BIT`) on a background thread; write the 44-byte WAV header + PCM. Runtime permission `RECORD_AUDIO` requested on the **first mic tap** (never at launch), with a Spanish rationale; if permanently denied, show a button to open app settings.
+- Android: `AudioRecord` (`MediaRecorder.AudioSource.VOICE_RECOGNITION`, 16 kHz, mono, `ENCODING_PCM_16BIT`) on a background thread; write the 44-byte WAV header + PCM. Runtime permission `RECORD_AUDIO` requested on the **first mic press** (never at launch), with a Spanish rationale; if permanently denied, show a button to open app settings.
 - iOS: `AVAudioEngine` input tap → `AVAudioConverter` to 16 kHz mono Int16 → WAV via `AVAudioFile`. `AVAudioSession` category `.playAndRecord`, options `[.defaultToSpeaker, .allowBluetoothHFP]`, mode `.default`. `NSMicrophoneUsageDescription` in Spanish ("Para escuchar lo que dices y traducirlo. El audio nunca sale del teléfono.").
-- Recording and speaking are mutually exclusive: **tapping the other side's mic while the phone is speaking stops the speech immediately** and starts recording (barge-in), so TTS is never recorded. Tapping the button of the side that is being spoken just stops the speech.
+- Recording and speaking are mutually exclusive: **pressing the other side's mic while the phone is speaking stops the speech immediately** and starts recording (barge-in), so TTS is never recorded. Pressing the button of the side that is being spoken just stops the speech.
 - Audio is **never persisted**: the WAV lives in the cache dir only until inference finishes (deleted in `finally`).
 
 ### 7.2 Speaking ("auto speak-aloud")
@@ -431,7 +436,9 @@ The result is always a user bubble ("Yo ⌨") and is spoken in the coworker's la
 
 ## 8. UX (Material 3 Expressive on Android, Liquid Glass on iOS)
 
-Theming: Android `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive())`, edge-to-edge, dynamic color on Android 12+; verify every Expressive API against the pinned Material3 version and use the closest standard M3 component if one doesn't exist — do not invent APIs. iOS: `.glassEffect` / `.buttonStyle(.glass)` / `.glassProminent` on controls only, inside a `GlassEffectContainer`; don't stack glass on glass; respect Reduce Transparency.
+Theming: Android `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive())`, edge-to-edge, dynamic color on Android 12+ except for who speaks (below); verify every Expressive API against the pinned Material3 version and use the closest standard M3 component if one doesn't exist — do not invent APIs. iOS: `.glassEffect` / `.buttonStyle(.glass)` / `.glassProminent` on controls only, inside a `GlassEffectContainer`; don't stack glass on glass; respect Reduce Transparency.
+
+**Color = who speaks, the same on both platforms:** blue for the user (`#0088FF`, dark `#0091FF`), orange for the coworker (`#FF8D28`, dark `#FF9230`), on the mic buttons, the bubbles (faint) and the language detection mic. White text and icons on the buttons. Not the wallpaper's colors: someone who changes phone must recognize the buttons without thinking.
 
 ### 8.1 States of the single screen
 1. **Download** — shown whenever no valid model file exists; skipped entirely when it does. Spanish copy: the app needs to download a language model once (2.6 GB), then works without internet; Wi-Fi recommended; ~2.8 GB free; "Descargado de Hugging Face". Primary button to download (or resume, with bytes so far); while downloading a progress bar (Android `LinearWavyProgressIndicator`, iOS `ProgressView(value:)`) with "x,x GB de 2,6 GB", a "keep the app open" hint and *Cancel*; verifying/loading indicator; errors with *Retry*; cellular consent dialog (§2.1 rule 4).
@@ -467,8 +474,8 @@ Theming: Android `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive
 │   ⌨ Escribir            🗑 Nueva     │  small secondary actions
 └─────────────────────────────────────┘
 ```
-- **Turn states shown on the active button** (and announced with sound/haptic): idle → *Escuchando…* (pulsing, level meter, "toca para terminar") → *Traduciendo…* (loading indicator; transcript streams into the new bubble) → *Hablando…* (tap to stop) → idle.
-- **Turn hint:** after the user's translation is spoken, the **"Habla él" button gently pulses** (and vice versa). No automatic listening (noise would trigger it); one tap per turn.
+- **Turn states shown on the active button** (and announced with sound/haptic): idle ("mantén pulsado") → *Escuchando…* (level meter, "suelta al acabar") → *Traduciendo…* (loading indicator; transcript streams into the new bubble) → *Hablando…* (tap to stop) → idle.
+- **Turn hint:** after the user's translation is spoken, the **"Habla él" button gently pulses** (and vice versa). No automatic listening (noise would trigger it); one hold per turn.
 - Only one turn at a time: while translating, both mic buttons are disabled except the active one's **Stop**.
 - The list auto-scrolls to the newest bubble. The newest bubble's translation uses the largest text style. User bubbles are labelled "Yo", coworker bubbles "Compañero".
 - **Writing mode** (`⌨ Escribir`): a bottom sheet with a text field + "Traducir" (prompt C, §6.3). The result appears as a normal bubble and is spoken aloud like a voice turn.
@@ -576,7 +583,7 @@ Unit tests (JVM / XCTest, no model):
 - `parseDetectedLanguage`: exact code, uppercase, with punctuation, English name, `unknown`, garbage → null.
 - `cleanTranslation` strips labels/quotes and leaves normal text untouched; `isRunaway` catches loops and leaves normal text alone.
 - Languages: unique codes, every entry has all fields, search by Spanish/native/code, recents (dedupe, max 5, most recent first).
-- VAD on synthetic PCM: silence only → "no speech"; tone then silence → stops after the silence window; trims leading/trailing silence. WAV header bytes correct for N samples.
+- VAD on synthetic PCM: a quick tap → "too short"; a short word and a long quiet hold are kept; a long pause keeps both parts; trims leading/trailing silence. WAV header bytes correct for N samples.
 - Download: the `Range`/response-code decision (`206` append, `200` restart, other → error) and size validation, as small pure functions.
 - Network scope (§10): permissions are exactly the three above; forbidden symbols absent.
 
@@ -587,7 +594,7 @@ Manual on device / emulator / simulator with the model (document results in the 
 - Agents can exercise audio on the emulator/simulator through the Mac's microphone (emulator `-allow-host-audio`; Simulator uses the Mac mic) and `say -v Mónica "¿Dónde está el cemento?"`. Smoke tests only; real quality testing happens on the user's phone (W5).
 - Spanish → Urdu → Spanish round trip in a quiet room, then with background noise.
 - Detection: Urdu, Punjabi, Pashto, Arabic, Romanian, English speakers (or recordings) → correct or a sensible "unknown".
-- Barge-in: tapping a mic while speaking stops the speech; TTS is never transcribed.
+- Barge-in: pressing a mic while speaking stops the speech; TTS is never transcribed.
 - Language persists across app kill/relaunch; recents order correct.
 - No-voice language (e.g. Pashto) shows the large-text fallback without errors.
 - Answers contain no thinking text and no chat-template tokens.
@@ -609,7 +616,7 @@ Done: the text translator base (Android A1–A5, iOS I1–I3, README D1; see the
 
 - **W0 — Identity & docs:** app/bundle ID, display name, Spanish strings, AGENTS.md, README, CI workflows.
 - **W1 — Audio spike (Android first):** `audioBackend`, `AudioRecorder.kt`, prompt A, parser. WAV format confirmed. Measure CPU vs GPU latency and peak memory on the user's phone (or the closest device).
-- **W2 — Conversation UI + TTS (Android):** conversation screen (§8.2), two buttons, bubbles, `Speaker.kt` with offline-voice selection and no-voice fallback, barge-in, haptics, VAD auto-stop, writing sheet, "Nueva".
+- **W2 — Conversation UI + TTS (Android):** conversation screen (§8.2), two buttons, bubbles, `Speaker.kt` with offline-voice selection and no-voice fallback, barge-in, haptics, hold to talk, writing sheet, "Nueva".
 - **W3 — Languages, detection & persistence (Android):** §9 table, picker with recents and 🔇, first-launch choose-language state, detection flow (§8.3), persistence (§8.5), tests, network-scope tests.
 - **W4 — iOS parity:** W1–W3 on iOS (`AudioRecorder.swift`, `Speaker.swift`, Liquid Glass styling), microphone permission, tests, CI green.
 - **W5 — Field evaluation with the user (owner-driven):** real site, real coworkers. Record per language: detection right/wrong, translation understandable (yes/partly/no), voice available, latency. Tune VAD constants and speech rate; trim or mark languages that don't work. Results go into the README.
@@ -618,7 +625,7 @@ Done: the text translator base (Android A1–A5, iOS I1–I3, README D1; see the
 
 - **Speech quality for Pakistani languages is unknown.** Google publishes no per-language ASR/AST numbers for Gemma 4 E2B. Urdu is the most likely to work; Punjabi (Shahmukhi), Pashto and Sindhi are uncertain. Many Pakistani workers also understand Urdu → if a language fails in W5, the practical fallback is to use Urdu with that coworker.
 - **No offline voices** for several languages (§9¹). Mitigation: the large-text "Mostrar" fallback. Coworkers who can't read would then be unreachable → W5 must check; Punjabi-Pakistan already falls back to the Urdu voice (§7.2).
-- **Noise on site** may hurt both VAD and recognition. Tap-to-stop always works; holding the phone closer is the documented tip. Platform noise suppression (`NoiseSuppressor`, iOS voice processing on the input node) may help — try in W5 before adding anything else.
+- **Noise on site** may hurt recognition and the trimming of silence, but not when a recording ends (hold to talk); holding the phone closer is the documented tip. Platform noise suppression (`NoiseSuppressor`, iOS voice processing on the input node) may help — try in W5 before adding anything else.
 - **Latency on CPU** (the fallback) might feel slow for a conversation.
 - **Size and RAM:** 2.6 GB on disk, ~1.7 GB peak on Android CPU plus the audio encoder; 8 GB RAM recommended. Mid/low-end phones may be slow or get killed. The user's phone RAM is unknown.
 - **Urdu/Hindi confusion** in detection (§8.3 step 6).

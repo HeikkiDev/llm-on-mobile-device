@@ -3,60 +3,56 @@ import Testing
 @testable import Translator
 
 struct AudioRecorderTests {
-    private func feed(_ gate: inout SpeechGate, rms: Double, ms: Int) -> GateEvent {
-        var event = GateEvent.continue
-        for _ in 0..<(ms / frameMs) {
-            let next = gate.accept(rms)
-            if event == .continue { event = next }
-        }
-        return event
+    private func feed(_ gate: inout SpeechGate, rms: Double, ms: Int) {
+        for _ in 0..<(ms / frameMs) { gate.accept(rms) }
     }
 
-    @Test func silenceOnlyIsNoSpeechAfterTimeout() {
-        var gate = SpeechGate()
-        #expect(feed(&gate, rms: 50, ms: noSpeechTimeoutMs - 2 * frameMs) == .continue)
-        #expect(feed(&gate, rms: 50, ms: 4 * frameMs) == .noSpeech)
-    }
+    private func samples(_ gate: SpeechGate) -> [Int16] { [Int16](repeating: 0, count: gate.frames * frameSamples) }
 
-    @Test func stopsAfterSilenceWindowNotDuringShortPauses() {
+    @Test func longPauseWhileHoldingKeepsBothParts() {
         var gate = SpeechGate()
-        _ = feed(&gate, rms: 50, ms: 600)
-        #expect(feed(&gate, rms: 3000, ms: 2000) == .continue)
-        #expect(feed(&gate, rms: 50, ms: 1500) == .continue) // a natural pause
-        #expect(feed(&gate, rms: 3000, ms: 1000) == .continue)
-        #expect(feed(&gate, rms: 50, ms: silenceToStopMs - 3 * frameMs) == .continue)
-        #expect(feed(&gate, rms: 50, ms: 5 * frameMs) == .stop)
-    }
-
-    @Test func longSpeechNeverStopsBeforeLimit() {
-        var gate = SpeechGate()
-        _ = feed(&gate, rms: 50, ms: 300)
-        #expect(feed(&gate, rms: 3000, ms: 20_000) == .continue)
-        #expect(feed(&gate, rms: 3000, ms: maxRecordingMs) == .stop)
+        feed(&gate, rms: 50, ms: 600)
+        feed(&gate, rms: 3000, ms: 2000)
+        feed(&gate, rms: 50, ms: 5000)
+        feed(&gate, rms: 3000, ms: 1000)
+        let keptMs = gate.keptRange(totalSamples: gate.frames * frameSamples).count * 1000 / audioSampleRate
+        #expect((8000...8600).contains(keptMs), "kept \(keptMs) ms")
     }
 
     @Test func keepsSpeechPlusPaddingOnly() {
         var gate = SpeechGate()
-        _ = feed(&gate, rms: 50, ms: 3000)
-        _ = feed(&gate, rms: 3000, ms: 1500)
-        _ = feed(&gate, rms: 50, ms: silenceToStopMs)
+        feed(&gate, rms: 50, ms: 3000)
+        feed(&gate, rms: 3000, ms: 1500)
+        feed(&gate, rms: 50, ms: 2500)
         let range = gate.keptRange(totalSamples: gate.frames * frameSamples)
         let keptMs = range.count * 1000 / audioSampleRate
         #expect((1500...2200).contains(keptMs), "kept \(keptMs) ms")
         #expect(range.lowerBound >= (3000 - 400) * audioSampleRate / 1000)
     }
 
-    @Test func veryShortQuietTapIsNoSpeechButLongerManualStopKeepsAudio() {
+    @Test func quickTapIsTooShortButLongerQuietHoldKeepsAudio() {
         var gate = SpeechGate()
-        _ = feed(&gate, rms: 50, ms: 300)
-        #expect(gate.recording(from: [Int16](repeating: 0, count: gate.frames * frameSamples)) == .noSpeech)
-        _ = feed(&gate, rms: 50, ms: 700)
-        // A quiet speaker may stay under the VAD threshold: a manual stop still sends the audio.
-        guard case .speech(_, let durationMs) = gate.recording(from: [Int16](repeating: 0, count: gate.frames * frameSamples)) else {
+        feed(&gate, rms: 50, ms: 100 + releaseTailMs)
+        #expect(gate.recording(from: samples(gate)) == .tooShort)
+        feed(&gate, rms: 50, ms: 700)
+        // A quiet speaker may stay under the VAD threshold: the audio is sent anyway.
+        guard case .speech(_, let durationMs, let heardSpeech) = gate.recording(from: samples(gate)) else {
             Issue.record("expected speech")
             return
         }
         #expect(durationMs == gate.frames * frameMs)
+        #expect(!heardSpeech)
+    }
+
+    @Test func oneShortWordIsNotTooShort() {
+        var gate = SpeechGate()
+        feed(&gate, rms: 50, ms: 90)
+        feed(&gate, rms: 3000, ms: 240)
+        feed(&gate, rms: 50, ms: releaseTailMs)
+        guard case .speech(_, _, heardSpeech: true) = gate.recording(from: samples(gate)) else {
+            Issue.record("expected speech")
+            return
+        }
     }
 
     @Test func wavHeaderIsPcm16Mono16k() {

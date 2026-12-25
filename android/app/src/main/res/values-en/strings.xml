@@ -38,7 +38,7 @@
     <string name="install">Install</string>
     <string name="raise_volume">Turn up the volume 🔊</string>
     <string name="ok">OK</string>
-    <string name="conversation_empty">Tap a button and speak. The translation is read aloud.</string>
+    <string name="conversation_empty">Hold a button while you speak. The translation is read aloud.</string>
     <string name="i_speak">I SPEAK</string>
     <string name="coworker_speaks">THEY SPEAK</string>
     <string name="write">Write</string>
@@ -48,7 +48,9 @@
     <string name="cancel">Cancel</string>
     <string name="listening">Listening…</string>
     <string name="finish_sentence">Finish the sentence…</string>
-    <string name="tap_to_finish">tap to finish</string>
+    <string name="release_when_done">release when done</string>
+    <string name="hold_to_talk">hold to talk</string>
+    <string name="hold_to_talk_hint">Hold the button to speak</string>
     <string name="translating">Translating…</string>
     <string name="translating_description">Translating</string>
     <string name="speaking">Speaking…</string>
@@ -70,7 +72,8 @@
     <string name="ask_for_sentence">Ask them to say a sentence in their language</string>
     <string name="finish">Finish</string>
     <string name="listen">Listen</string>
-    <string name="listening_tap_to_finish">Listening… tap to finish</string>
+    <string name="listening_release_to_finish">Listening… release to finish</string>
+    <string name="hold_while_speaking">Hold while they speak</string>
 
     <string name="loading_model">Loading the model…</string>
     <string name="download_title">Download the language model</string>

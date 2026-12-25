@@ -277,12 +277,12 @@
         }
       }
     },
-    "Escuchando… toca para terminar" : {
+    "Escuchando… suelta para terminar" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listening… tap to finish"
+            "value" : "Listening… release to finish"
           }
         }
       }
@@ -443,6 +443,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Voices are installed in Settings › Accessibility › Spoken Content › Voices."
+          }
+        }
+      }
+    },
+    "Mantén pulsado mientras habla" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold while they speak"
+          }
+        }
+      }
+    },
+    "Mantén pulsado para hablar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the button to speak"
+          }
+        }
+      }
+    },
+    "Mantén pulsado un botón mientras hablas. La traducción se dice en voz alta." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold a button while you speak. The translation is read aloud."
           }
         }
       }
@@ -727,16 +757,6 @@
         }
       }
     },
-    "Toca un botón y habla. La traducción se dice en voz alta." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap a button and speak. The translation is read aloud."
-          }
-        }
-      }
-    },
     "Todos" : {
       "localizations" : {
         "en" : {
@@ -807,22 +827,32 @@
         }
       }
     },
+    "mantén pulsado" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hold to talk"
+          }
+        }
+      }
+    },
+    "suelta al acabar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "release when done"
+          }
+        }
+      }
+    },
     "toca para parar" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "tap to stop"
-          }
-        }
-      }
-    },
-    "toca para terminar" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "tap to finish"
           }
         }
       }

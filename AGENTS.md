@@ -44,7 +44,7 @@ Start with `scripts/ui-check.py ios|android [scenario ...|all]` (scenarios: `tra
 - Don't use Xcode MCP's `DeviceInteractionSynthesize` for input: it can tap (`t x y`) and wait (`w <s>`) but can't type, and it reports `Crashed` when the app is relaunched outside its session.
 - Microphone: `xcrun simctl privacy <UDID> grant microphone dev.heikki.translator` skips the permission alert; the simulator records from the Mac's input device.
 - Boot / relaunch: `xcrun simctl boot <UDID> && xcrun simctl bootstatus <UDID> -b`, `xcrun simctl launch|terminate|uninstall <UDID> dev.heikki.translator`.
-- Voice input on emulator/simulator: start the emulator with `-allow-host-audio`, then run `$ADB emu avd hostmicon` after boot (otherwise the app records silence); the Simulator uses the Mac mic. Play speech on the Mac with `say -v Mónica "…"` while the app listens. The emulator mic bridge drops audio, so it is for smoke tests only; judge recognition quality on a phone.
+- Voice input on emulator/simulator: start the emulator with `-allow-host-audio`, then run `$ADB emu avd hostmicon` after boot (otherwise the app records silence); the Simulator uses the Mac mic. The mic buttons record while held: `$ADB shell input swipe <x> <y> <x> <y> 4000` or `axe touch -x <x> -y <y> --down --up --delay 4`. Play speech on the Mac with `say -v Mónica "…"` during the hold. The emulator mic bridge drops audio, so it is for smoke tests only; judge recognition quality on a phone.
 
 **CI:** two workflows in `.github/workflows/` (`android.yml`, `ios.yml`) only run `scripts/check.sh` (build + unit tests, SPEC.md §3.1). No release, signing or distribution steps. Keep them green.
 
