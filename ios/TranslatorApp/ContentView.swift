@@ -62,14 +62,14 @@ struct ContentView: View {
         } message: {
             Text("Para traducir lo que se dice, la app necesita el micrófono. El audio nunca sale del teléfono.")
         }
-        .overlay(alignment: .top) { MessageToast() }
+        .overlay { MessageToast() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             model.releaseIfIdle()
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             // Foreground-only download: pause (keeping resume data) so it survives the app being killed.
-            case .background: model.cancelDownload()
+            case .background: model.enteredBackground()
             // Voices may have been installed in Settings, and the volume may have changed.
             case .active: model.refreshDevice()
             default: break
@@ -533,20 +533,22 @@ private struct Notice: View {
     }
 }
 
-/// Short notices ("No he oído nada", …) shown for a few seconds above the content.
+/// Short notices ("No he oído nada", …) shown for a few seconds in the middle of the screen. Solid and inverted,
+/// not glass: they must be seen at a glance in sunlight.
 private struct MessageToast: View {
     @Environment(TranslatorModel.self) private var model
 
     var body: some View {
         if let message = model.message {
             Text(message)
-                .font(.headline)
+                .font(.title2.bold())
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .glassEffect(.regular, in: .capsule)
-                .padding(.top, 60)
-                .padding(.horizontal)
+                .foregroundStyle(Color(.systemBackground))
+                .padding(.horizontal, 28)
+                .padding(.vertical, 20)
+                .background(Color(.label), in: .rect(cornerRadius: 24))
+                .shadow(radius: 12)
+                .padding(24)
                 .onTapGesture { model.message = nil }
                 .task(id: message) {
                     AccessibilityNotification.Announcement(message).post()

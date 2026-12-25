@@ -18,6 +18,22 @@ struct PromptTests {
         #expect(buildTextSystemInstruction(source: spanish, target: punjabiPk).contains("Shahmukhi"))
     }
 
+    @Test func noSpeechMarkerIsAskedForAndRecognized() {
+        #expect(speechSystemInstruction.hasSuffix("output only: \(noSpeechMarker)"))
+        #expect(buildSpeechPrompt(source: spanish, target: punjabiPk).hasSuffix("output only: \(noSpeechMarker)"))
+        #expect(isNoSpeech("[SILENCE]"))
+        #expect(isNoSpeech("[SILENCE]\nUrdu: خاموشی"))
+        #expect(isNoSpeech("Urdu: [SILENCE]"))
+        // Real words, even about silence, are speech.
+        #expect(!isNoSpeech("No\nUrdu: نہیں"))
+        #expect(!isNoSpeech("Silencio\nEnglish: Silence"))
+        #expect(!isNoSpeech(""))
+        // Never shown while it streams in.
+        #expect(isNoSpeech("Urdu: [SIL", isFinal: false))
+        #expect(!isNoSpeech("Urdu: [SIL"))
+        #expect(!isNoSpeech("Trae [dos] cajas", isFinal: false))
+    }
+
     @Test func detectionPromptListsCodes() {
         let prompt = buildDetectionPrompt([urdu, spanish])
         #expect(prompt.contains("nothing else: ur, es."))
@@ -101,5 +117,15 @@ struct PromptTests {
     @Test func cleanKeepsLabelTheSourceHad() {
         #expect(cleanTranslation("Spanish: hola", target: spanish, source: "Spanish: hello") == "Spanish: hola")
         #expect(cleanTranslation("Spanish: hola", target: spanish, source: "hello") == "hola")
+    }
+
+    @Test func selfTestAcceptsOnlyTheTranslation() {
+        #expect(selfTestInstruction.contains("from Spanish into Urdu."))
+        #expect(isSelfTestReply("مجھے پانی چاہیے۔"))
+        #expect(isSelfTestReply("مجھے پانی چاہیے\n"))
+        #expect(!isSelfTestReply(""))
+        #expect(!isSelfTestReply("Necesito agua"))
+        #expect(!isSelfTestReply("设施设施设施设施"))
+        #expect(!isSelfTestReply("مجھے پانی чаہیے Steakmargin"))
     }
 }

@@ -4,7 +4,7 @@
 |:---:|:---:|
 | <img src="docs/screenshot-android.png" alt="Offline Real-Time Translator main screen on Android, with Urdu as the partner language and the Hablo yo and Habla él buttons" width="300"> | <img src="docs/screenshot-ios.png" alt="Offline Real-Time Translator main screen on iOS, with Urdu as the partner language and the Hablo yo and Habla él buttons" width="300"> |
 
-A minimalist **on-device voice translator** for Android and iOS, for two people talking face to face. It runs **Gemma 4 E2B** locally with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) (CPU backend, thinking off).
+A minimalist **on-device voice translator** for Android and iOS, for two people talking face to face. It runs **Gemma 4 E2B** locally with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) (GPU with automatic CPU fallback, thinking off).
 
 - Two big buttons ("Hablo yo" / "Habla él"): speak, and the phone translates and reads the translation aloud. Speech recognition and translation run on the phone with Gemma 4 E2B's audio encoder; the other person's language is detected automatically and remembered between uses. The UI is in Spanish, or in English when the phone is set to English.
 - Internet is used **once**, on first launch, to download the model (~2.6 GB) from Hugging Face. After that the app is fully offline (works in airplane mode).
@@ -76,20 +76,33 @@ To run on a physical iPhone, set your own team and bundle ID (the one in the pro
 
 ## Measurements on a real device
 
-| | Android | iOS |
+iPhone 17 Pro (12 GB, iOS), LiteRT-LM 0.21.0, 2026-12-22, median of 5. Text: a 9-word sentence. Voice: a 3.5 s Spanish clip into Urdu.
+
+| | GPU (used) | CPU |
 |---|---|---|
-| Device brand and model | | |
-| Model size on disk | | |
-| RAM used | | |
-| Time to first token | | |
-| Tokens per second | | |
-| Full audio-to-voice latency | | |
+| Model size on disk | 2.59 GB | 2.59 GB |
+| Memory (footprint) | 600–650 MB | 370 MB |
+| Time to first token, text / voice | 0.06 s / 0.25 s | 0.34 s / 0.72 s |
+| Whole turn, text / voice | 0.24 s / 0.86 s | 0.77 s / 2.22 s |
+| Tokens per second | 67 | 27 |
+| 50 turns in a row | no error, steady memory, 67 → 49 tok/s | not run |
+
+The app starts speaking when the turn ends; the time the system voice takes to start is not measured. **No Android phone has been measured yet** (the target is the Pixel 10a). Every translation logs its speed, never its text ("Turn on GPU: first token … ms, total … ms, … tokens"):
+
+- **Android, in the app:** `adb logcat -s Translator:I`.
+- **Android, GPU against CPU:** install the app and its test with `./gradlew installDebug installDebugAndroidTest` in `android/`, put a clip in the app's `files/smoke/es.wav` (16 kHz mono WAV, with `adb push` and `run-as dev.heikki.translator cp`), then run it with `backend gpu` and again with `backend cpu`. Results are in `adb logcat -s AudioSmoke`; add `-e repeat 10` to look for crashes after many turns.
+
+  ```bash
+  adb shell am instrument -w -e class dev.heikki.translator.AudioSmokeTest -e backend gpu dev.heikki.translator.test/androidx.test.runner.AndroidJUnitRunner
+  ```
+- **iPhone:** Console.app, filter by subsystem `dev.heikki.translator`. To force the CPU, launch the app from Xcode with the arguments `-gpuFailures_1 2` (the `1` is the build number).
 
 ## Known limits
 
 - **Big first download:** 2.6 GB from Hugging Face, foreground only (keep the app open). If Hugging Face removes or gates the file, new installs can't download it; installed apps keep working.
 - **Memory:** 8 GB RAM recommended; on smaller phones translation can be slow or the app may be closed by the system. A warning is shown.
-- **CPU only:** the apps use the LiteRT-LM CPU backend; GPU is not enabled.
+- **GPU or CPU:** the apps try the GPU when they load the model and switch to the CPU by themselves if it is missing, fails or gives a wrong answer to a short test. The CPU is slower. After two failed attempts the GPU is not tried again until the app is updated.
+- **Numbers on the Pixel 10a:** its GPU is reported to change digits with this model and older LiteRT-LM versions. Not checked yet on 0.21.0 ([SPEC.md](SPEC.md) §4.3).
 - **Voice input:** up to 30 s per turn; stops after 2.5 s of silence or a tap; cancelled if no speech in 8 s. Silence detection is volume-based, so loud sites may need a tap to stop.
 - **Typed input:** up to 1,000 characters.
 - **Output:** capped at 1,500 characters; longer or looping output is cancelled ("No he entendido").

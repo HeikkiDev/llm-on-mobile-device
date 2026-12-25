@@ -70,7 +70,7 @@ Source of truth: the model card of [`litert-community/gemma-4-E2B-it-litert-lm`]
 | SHA-256 | `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` |
 | Pinned revision | last change to the file: commit `6e5c4f1e395deb959c494953478fa5cec4b8008f` (2026-05-04). **Download URL used by the apps:** `https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm` |
 | License | **Apache-2.0**. The repo is **not gated** (no login, token or terms acceptance needed). Still: **never commit the model file to git** (2.6 GB). |
-| Backends | **CPU and GPU** (both benchmarked on the card and listed in the skill). The app uses **CPU** on both platforms (see §4.3 / §5.2 for why and how to switch). |
+| Backends | **CPU and GPU** (both benchmarked on the card and listed in the skill). For the text model, both apps use the **GPU** and fall back to the **CPU** by themselves (§4.3). The audio encoder always runs on the CPU. |
 | Context | Up to 32K tokens in LiteRT-LM per the card; this app caps the KV cache with `maxNumTokens = 4096` to bound memory. |
 
 Do **not** use the other files in that repo: `gemma-4-E2B-it-gpu.litertlm` (not documented on the card; the card benchmarks the main file on GPU), `*-web.litertlm` / `*-web.task` (web builds), `*_Google_Tensor_G5/G6`, `*_Qualcomm_*`, `*_intel_*`, `*_NPU_Uncompiled*` (NPU builds).
@@ -88,7 +88,7 @@ Main weights (~0.8 GB) stay in memory; the 1.12 GB of embedding parameters are m
 
 **Android note from the card:** on supported Android devices Gemma 4 is also available through Android AICore as Gemini Nano, which the card calls the recommended path for production. Out of scope here (this project ships its own `.litertlm` via LiteRT-LM by design).
 
-**Model updates:** the file was re-uploaded on 2026-05-04 (MTP drafter + vision encoder update; per the repo discussions, older runtimes then failed with "The Vision Encoder model must have exactly one signature", fixed by `litertlm-android` 0.11.0). Our pinned runtime (0.18.1) is far newer. Because the apps download from the **pinned commit**, a future upstream re-upload does not affect them; moving to a new upload means updating URL + size + SHA-256 together (§2.1).
+**Model updates:** the file was re-uploaded on 2026-05-04 (MTP drafter + vision encoder update; per the repo discussions, older runtimes then failed with "The Vision Encoder model must have exactly one signature", fixed by `litertlm-android` 0.11.0). Our pinned runtime (0.21.0) is far newer. Because the apps download from the **pinned commit**, a future upstream re-upload does not affect them; moving to a new upload means updating URL + size + SHA-256 together (§2.1).
 
 **Fallback (only if the owner decides; §13):** the closest verified smaller LiteRT-LM files are `litert-community/Gemma3-1B-IT` → `gemma3-1b-it-int4.litertlm` (584,417,280 bytes) or `litert-community/gemma-3-270m-it` → `gemma3-270m-it-q8.litertlm` (304,005,120 bytes). Both are Gemma 3 (gated, Gemma Terms of Use; no native system role; **no audio encoder**), so voice input would stop working; switching would need a rethink. Keep file name, URL, size and SHA-256 in **one constants block per platform**.
 
@@ -200,13 +200,15 @@ Follow the official skill **[android/skills › device-ai/litert/litert-lm/SKILL
 ### 4.1 SDK and dependencies (verified 2026-10-26)
 
 - `minSdk = 26` (LiteRT-LM AAR requires ≥ 24; 26 keeps things simple), `compileSdk = 37` and `targetSdk = 37` (Android 17); use an AGP version that supports API 37.
-- Kotlin + Compose compiler plugin matching the Kotlin version. `litertlm-android` 0.18.x carries Kotlin 2.4 metadata → use **Kotlin 2.4.x**.
-- `ThinkingConfig`, `maxNumTokens`, `systemInstruction`, `audioBackend` and `Content.AudioBytes` exist in 0.18.1.
+- Kotlin + Compose compiler plugin matching the Kotlin version. `litertlm-android` 0.21.0 carries Kotlin 2.4 metadata → use **Kotlin 2.4.x**.
+- `ThinkingConfig`, `maxNumTokens`, `systemInstruction`, `audioBackend` and `Content.AudioBytes` exist in 0.21.0; `sendMessageStream` replaces the deprecated `sendMessageAsync`.
+- `litertlm-android` 0.21.0 brings in `litert-ynnpack` and `litert-gpu`. Don't add `litert` next to them: it has the same classes and the build fails ([LiteRT-LM#5211](https://github.com/google-ai-edge/LiteRT-LM/issues/5211)).
+- 0.21.0 also adds ModelSync, which can download model files. The app never calls it: `ModelDownloader` is the only network code (§10).
 - Dependencies (Google Maven):
 
 ```kotlin
 dependencies {
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.material3:material3:1.5.0-beta02")    // pinned above the BOM (1.4.0) for the Expressive APIs
     implementation("androidx.activity:activity-compose")
@@ -225,14 +227,24 @@ If `1.5.0-beta02` causes problems, fall back to the BOM's `1.4.0` and keep only 
 - Permissions, **exactly**: `INTERNET` (only for the one-time download), `ACCESS_NETWORK_STATE` (cellular/metered warning), `RECORD_AUDIO` (runtime permission, asked on the first mic tap, §7.1). No `VIBRATE`, no `FOREGROUND_SERVICE*`, no `POST_NOTIFICATIONS`, no Bluetooth or storage permissions.
 - `<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>` (Android 11+ package visibility, required to bind the system TTS engine). Not a permission.
 - `android:usesCleartextTraffic="false"` (HTTPS only).
-- The app runs on CPU, so the GPU `uses-native-library` entries are not needed. If the owner switches to GPU (§4.3), add exactly the two entries from the skill inside `<application>` (`libvndksupport.so`, `libOpenCL.so`, `android:required="false"`).
+- GPU inference needs exactly the two `uses-native-library` entries from the skill inside `<application>` (`libvndksupport.so`, `libOpenCL.so`, `android:required="false"`). They are not permissions, and phones without them still install the app and use the CPU.
 - `android:allowBackup="false"` (the 2.6 GB model must not go into Auto Backup).
 
 ### 4.3 Engine usage (align with the skill)
 
 Use the skill's pattern (Steps 4, 5, 7):
-- `Engine(EngineConfig(modelPath = <absolute path>, backend = Backend.CPU(), audioBackend = Backend.CPU(), maxNumTokens = 4096, cacheDir = app.cacheDir.path))`, then `initialize()` **on a single-thread executor**, never on the main thread. Show the loading state. `visionBackend` stays unset.
-- **Backend choice:** `Backend.CPU()` (the skill's default, needs nothing from the device). Keep the backend in one constant. Switching to GPU is: constant → `Backend.GPU()` + the two manifest entries (§4.2). Do not write automatic backend fallback logic.
+- `Engine(EngineConfig(modelPath = <absolute path>, backend = Backend.GPU(), audioBackend = Backend.CPU(), maxNumTokens = 4096, cacheDir = app.cacheDir.path))`, then `initialize()` **on a single-thread executor**, never on the main thread. Show the loading state. `visionBackend` stays unset.
+- **Backend choice, the same on both platforms:** GPU first, CPU if the GPU can't be used. `loadEngine` tries the GPU and accepts it only if it passes a **self-test**: one tiny turn with text and 1/3 s of silent audio ("Necesito agua" → Urdu), whose reply must contain "پانی" and only Arabic-script letters. Checking `initialize()` alone is not enough:
+  - without OpenCL the engine can load and then fail on the first reply (Android skill, "Troubleshooting");
+  - some GPUs answer with random words and no error ([LiteRT-LM#2611](https://github.com/google-ai-edge/LiteRT-LM/issues/2611), [#3879](https://github.com/google-ai-edge/LiteRT-LM/issues/3879));
+  - a GPU driver can kill the whole process. So each attempt is counted in the preferences before it starts and cleared only when it works. **After 2 failed attempts in a row** the app goes straight to the CPU, until it is updated (Android: `lastUpdateTime`; iOS: build number). An attempt under way stops counting when the app leaves the screen, because the user or the system may close it there; on Android it counts again on return. On iOS an attempt cut short by the background is also made again on return.
+- **Digits on the iPhone 17 Pro:** 15 sentences with quantities, times and dates, plus all of them as one text, into English and Urdu, on GPU and CPU: the GPU corrupted no digit. Both backends once turned "piso 11" into "first floor", and the CPU once wrote 10029 for 1029, so such mistakes also come from the model itself.
+- **Open risk on the workers' Pixel 10a** (Tensor G4, Mali-G715): on that chip people report Gemma 4 E2B changing or repeating digits on the GPU with no error, while the CPU is right ([LiteRT-LM#2202](https://github.com/google-ai-edge/LiteRT-LM/issues/2202), seen up to 0.13.1, not checked on 0.21.0). The self-test can't catch it. **Check digits, 40+ turns and memory on a real Pixel 10a before releasing.** A likely cause is low precision (float16) at long contexts; Google fixed it in the model files uploaded on 2026-12-14, not in the runtime ([#3913](https://github.com/google-ai-edge/LiteRT-LM/issues/3913)), and this app still pins the older file. If the check fails: load the CPU engine only on Android, or move to the newer file.
+- **iOS in the background:** Apple does not allow GPU work there. On leaving the app, the running translation or self-test is cancelled; on return the engine is loaded again and the same turn starts over by itself. `Engine.initialize()` can't be interrupted, but the self-test does not start until the app is back. On the CPU nothing is cancelled.
+- **Stop while the engine loads** (after a memory release, on both platforms): the turn ends as soon as the engine is loaded, without translating.
+- **Not covered:** a GPU that changes digits, or one that works in the self-test and fails later. That turn shows its error in the bubble, like any other failed inference.
+- **YNNPACK stays off.** LiteRT-LM 0.21.0 ships it, but turns it off by itself for Gemma models, and on iOS for every model. Forced on (`ExperimentalFlags.enableYnnpack`) it was faster but used about three times the memory; numbers in §6.2.
+- **Speed log:** each inference logs backend, time to first token, total time and tokens (tag `Translator`; iOS category `Engine`), never the text.
 - One single-thread executor + `CoroutineScope(SupervisorJob() + executor.asCoroutineDispatcher())` + `Mutex` owns the `Engine` and `Conversation`. Creation, streaming, `cancelProcess()` and `close()` all run on it.
 - Store the engine only after `initialize()` returns. Close conversation before engine, each exactly once. Release in `onCleared` on the private scope (not `viewModelScope`).
 - **Single-shot turns, not a chat:** for each turn, close the previous `Conversation` (if any) and create a new one with the turn's system instruction (§6.3), `SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0)` and `ThinkingConfig(enableThinking = false)`; send the user message (text, then audio as `Content.AudioBytes(wavBytes)`) and append streamed chunks to state. This keeps history out of the prompt and saves memory.
@@ -270,7 +282,7 @@ adb shell rm /data/local/tmp/model.litertlm   # free 2.6 GB
 
 ### 5.1 Inference stack (verified)
 
-**LiteRT-LM ships an official Swift API ("Early Preview")** — Swift Package `LiteRTLM` from `https://github.com/google-ai-edge/LiteRT-LM.git` (in SPM use **Exact Version `0.18.1`**; binary `CLiteRTLM.xcframework`). It reads the **same `.litertlm` file** as Android. Docs: [ai.google.dev/edge/litert-lm/swift](https://ai.google.dev/edge/litert-lm/swift), sample: `samples/ios_and_mac` in the LiteRT-LM repo (it loads exactly `gemma-4-E2B-it.litertlm`).
+**LiteRT-LM ships an official Swift API ("Early Preview")** — Swift Package `LiteRTLM` from `https://github.com/google-ai-edge/LiteRT-LM.git` (in SPM use **Exact Version `0.21.0`**; binary `CLiteRTLM.xcframework`). It reads the **same `.litertlm` file** as Android. Docs: [ai.google.dev/edge/litert-lm/swift](https://ai.google.dev/edge/litert-lm/swift), sample: `samples/ios_and_mac` in the LiteRT-LM repo (it loads exactly `gemma-4-E2B-it.litertlm`).
 
 Caveats (be honest in the README):
 - The Swift API is labelled **Early Preview**; APIs may change → pin the exact version.
@@ -284,7 +296,7 @@ Caveats (be honest in the README):
 ```swift
 import LiteRTLM
 
-let config = try EngineConfig(modelPath: path, backend: .cpu(), audioBackend: .cpu(), maxNumTokens: 4096, cacheDir: cachesDir.path)
+let config = try EngineConfig(modelPath: path, backend: .gpu, audioBackend: .cpu(), maxNumTokens: 4096, cacheDir: cachesDir.path)
 let engine = Engine(engineConfig: config)      // Engine is an actor
 try await engine.initialize()
 
@@ -297,7 +309,7 @@ let conv = try await engine.createConversation(with: ConversationConfig(
 // stop: try conv.cancel()
 ```
 
-Hold the engine in the single `@Observable @MainActor final class TranslatorModel`. Run inference in a `Task`; keep a reference to cancel it and call `conversation.cancel()`. Backend: `.cpu()`, in one constant.
+Hold the engine in the single `@Observable @MainActor final class TranslatorModel`. Run inference in a `Task`; keep a reference to cancel it and call `conversation.cancel()`. Backend: `.gpu` with the self-test and CPU fallback of §4.3. After `cancel()` a conversation can only be closed; the next turn creates a new one anyway.
 
 ### 5.3 Targets and settings
 
@@ -333,7 +345,14 @@ From the Gemma 4 model card ([google/gemma-4-E2B-it](https://huggingface.co/goog
 - `audioBackend = CPU` on both platforms (§4.3, §5.2); `visionBackend` stays unset.
 - Audio content: Android `Content.AudioBytes(wavBytes)`; iOS `Content.audioFile(path)`. Each recording is a **16 kHz, mono, 16-bit PCM WAV** in the cache dir, passed to the model and **deleted right after inference**.
 - **Single-shot conversations** (fresh `Conversation` per turn, no history in the prompt), thinking off, greedy sampling.
-- **Backend:** CPU by default. Target: **< 4 s from end of recording to start of spoken output** for a 5-second sentence; the silence wait (§7.1) comes on top, and tapping to stop skips it. GPU and MTP speculative decoding (GPU-only) are the levers if CPU is too slow. Not a hard gate.
+- **Backend:** GPU, or CPU when the GPU can't be used (§4.3). Target: **< 4 s from end of recording to start of spoken output** for a 5-second sentence; the silence wait (§7.1) comes on top, and tapping to stop skips it. MTP speculative decoding (GPU-only) is the next lever if it is still too slow. Not a hard gate.
+- **Backends compared on a Mac** (M1, 16 GB, LiteRT-LM 0.21.0, 2026-12-22, a 3.5 s Spanish voice turn into Urdu; median of 3). It shows the trend only: the Mac's GPU path is WebGPU, not the phones' OpenCL or Metal. iPhone 17 Pro numbers are in README; **no Android phone has been measured**.
+
+  | Backend | First token | Whole turn | Decode tok/s | Memory (footprint) |
+  |---|---|---|---|---|
+  | CPU (XNNPACK, default) | 0.78 s | 1.98 s | 30.1 | 383 MB |
+  | CPU + YNNPACK (forced) | 0.66 s | 1.49 s | 46.8 | 1193 MB |
+  | GPU | 0.53 s | 1.38 s | 39.9 | 590 MB |
 - Memory: the audio encoder adds memory while loaded. Keep the low-RAM warning (§4.5).
 
 ### 6.3 Prompts (all in `Prompt.kt` / `Prompt.swift`, pure functions, unit-tested)
@@ -346,11 +365,16 @@ All prompts reference languages by their **English name** (what the model unders
 ```
 Transcribe the following speech segment in {SOURCE}, then translate it into {TARGET}.
 When formatting the answer, first output the transcription in {SOURCE}, then one newline, then output the string '{TARGET}: ', then the translation in {TARGET}.
+If there is no speech in the audio, output only: [SILENCE]
 ```
+(a language's `scriptHint` goes before the last line)
 - The user's turn: `SOURCE = Spanish`, `TARGET = <coworker language>`.
 - Coworker's turn: `SOURCE = <coworker language>`, `TARGET = Spanish`.
 - Parser `parseSpeechTranslation(raw, target) -> (transcript, translation)`: split at the first newline; strip the `"{TARGET}: "` label (case-insensitive, also accepts the native/Spanish name); clean with `cleanTranslation` (§6.5). If there is no newline/label, treat the whole output as the translation and the transcript as empty.
-- System instruction: `You are a speech translation engine. Follow the requested output format exactly. Never add explanations.`
+- System instruction: `You are a speech translation engine. Follow the requested output format exactly. Never add explanations. If the audio has no speech, output only: [SILENCE]`
+- **Clips without speech** still reach the model: a noise can pass for speech, and a manual stop always sends the audio, because a quiet voice may stay under the VAD threshold. Without the `[SILENCE]` line the model repeated its own prompt or invented a sentence ("Puedo ayudarte"), on GPU and CPU. When the answer contains the marker (`isNoSpeech`), the bubble is removed and the app says "No he oído nada".
+  - Measured on a Mac with the app's model and prompts: 15 clips of silence and noise in 2 directions, and 59 of synthetic speech, mostly single words. Before: 0 of 30 recognized as silence. Now: 29 of 30 on the GPU and 30 of 30 on the CPU; real speech taken for silence: 1 of 59 on the GPU, 0 of 59 on the CPU.
+  - The wording matters. `NO SPEECH` as the marker swallowed a spoken "No"; asking at the start of the prompt swallowed "Sí" and "Agua"; asking only once missed a third of the noises.
 
 **B. Language detection** (one audio clip, coworker side). User message = this text, then the audio:
 ```
@@ -449,7 +473,8 @@ Theming: Android `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive
 - The list auto-scrolls to the newest bubble. The newest bubble's translation uses the largest text style. User bubbles are labelled "Yo", coworker bubbles "Compañero".
 - **Writing mode** (`⌨ Escribir`): a bottom sheet with a text field + "Traducir" (prompt C, §6.3). The result appears as a normal bubble and is spoken aloud like a voice turn.
 - **Nueva** clears the in-memory conversation (confirm with a small dialog). The conversation is also lost when the app process dies — by design (privacy, simplicity).
-- **Errors** in plain Spanish inside the bubble with a "Reintentar" button (re-runs the last audio, kept in memory until the next turn): "No he entendido, repite más despacio", "No he oído nada", "Falta permiso de micrófono".
+- **Errors** in plain Spanish inside the bubble with a "Reintentar" button (re-runs the last audio, kept in memory until the next turn): "No he entendido, repite más despacio", "Falta permiso de micrófono".
+- **Short notices** without a bubble ("No he oído nada", "Eso parece español…"): large bold text on a solid, inverted background for a few seconds, so they are seen at a glance in sunlight. In the middle of the screen on iOS, a snackbar at the bottom on Android.
 - Screen kept on while the conversation screen is visible.
 - Supports any orientation and display shape; controls reflow from the available width and height when the display resizes (when wider than tall, the mic buttons get more compact so the conversation keeps room).
 - Accessibility: minimum 64 dp touch targets on primary actions (gloves), Dynamic Type / font scaling, TalkBack/VoiceOver labels in the UI language, live region announcement when a translation completes (once, not per token), content descriptions for 🔊/🎤 buttons, high contrast in sunlight (glass only on controls).
@@ -546,7 +571,7 @@ Both:
 ## 11. Testing and acceptance criteria
 
 Unit tests (JVM / XCTest, no model):
-- Prompt builders contain the right source/target English names, script hints and the audio instruction text.
+- Prompt builders contain the right source/target English names, script hints and the audio instruction text; `isNoSpeech` recognizes the marker and leaves real words alone.
 - `parseSpeechTranslation`: normal, missing label, label with native/Spanish name, extra blank lines, quotes, no newline.
 - `parseDetectedLanguage`: exact code, uppercase, with punctuation, English name, `unknown`, garbage → null.
 - `cleanTranslation` strips labels/quotes and leaves normal text untouched; `isRunaway` catches loops and leaves normal text alone.
@@ -594,7 +619,7 @@ Done: the text translator base (Android A1–A5, iOS I1–I3, README D1; see the
 - **Speech quality for Pakistani languages is unknown.** Google publishes no per-language ASR/AST numbers for Gemma 4 E2B. Urdu is the most likely to work; Punjabi (Shahmukhi), Pashto and Sindhi are uncertain. Many Pakistani workers also understand Urdu → if a language fails in W5, the practical fallback is to use Urdu with that coworker.
 - **No offline voices** for several languages (§9¹). Mitigation: the large-text "Mostrar" fallback. Coworkers who can't read would then be unreachable → W5 must check; Punjabi-Pakistan already falls back to the Urdu voice (§7.2).
 - **Noise on site** may hurt both VAD and recognition. Tap-to-stop always works; holding the phone closer is the documented tip. Platform noise suppression (`NoiseSuppressor`, iOS voice processing on the input node) may help — try in W5 before adding anything else.
-- **Latency on CPU** might feel slow for a conversation; GPU/MTP are the levers.
+- **Latency on CPU** (the fallback) might feel slow for a conversation.
 - **Size and RAM:** 2.6 GB on disk, ~1.7 GB peak on Android CPU plus the audio encoder; 8 GB RAM recommended. Mid/low-end phones may be slow or get killed. The user's phone RAM is unknown.
 - **Urdu/Hindi confusion** in detection (§8.3 step 6).
 - **TTS reading the Spanish translation**: Gemma may output numbers, measurements or abbreviations ("3x4 m"); acceptable for now, revisit in W5.
@@ -603,7 +628,7 @@ Done: the text translator base (Android A1–A5, iOS I1–I3, README D1; see the
 - **Storage and data cost:** ~2.8 GB free needed, 2.6 GB kept; explicit cellular confirmation.
 - **Interrupted downloads:** handled by resume; foreground-only means the user must keep the app open. Next step if unacceptable: Android foreground service / iOS background `URLSession` (owner's decision).
 - **iOS LiteRT-LM Swift is Early Preview**; API churn risk. Pin versions.
-- **GPU** is supported for this file but the app uses CPU; one community report mentions GPU precision loss on an S23 Ultra, so check output quality if switching.
+- **GPU on Android is only as good as the phone's driver.** Known reports: random text on some GPUs (caught by the self-test) and a crash after about 40 turns on a Galaxy S24 Ultra with an old LiteRT-LM (0.12, [#4955](https://github.com/google-ai-edge/LiteRT-LM/issues/4955); open, not confirmed on 0.21.0; not caught). Check on the workers' phones before relying on it.
 - **Material3 1.5.0-beta02** is a beta; Expressive APIs may change.
 - **Licence:** Apache-2.0, not gated. The README and an "About" line credit Gemma (Google). The model is never committed to this repo.
 - **Distribution:** store builds are small; listings must disclose the 2.6 GB first-run download. Play for On-Device AI packs and Apple Background Assets are out of scope.
@@ -612,7 +637,7 @@ Done: the text translator base (Android A1–A5, iOS I1–I3, README D1; see the
 ## 14. References
 
 - Android skill: https://github.com/android/skills/blob/main/device-ai/litert/litert-lm/SKILL.md
-- LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM (release v0.18.1) · https://ai.google.dev/edge/litert-lm
+- LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM (release v0.21.0) · https://ai.google.dev/edge/litert-lm
 - Kotlin guide (incl. multimodality, `audioBackend`, `Content.AudioBytes/AudioFile`): https://ai.google.dev/edge/litert-lm/android · Swift guide (`audioBackend`, `Content.audioFile`): https://ai.google.dev/edge/litert-lm/swift
 - Model: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm (download pinned to commit `6e5c4f1e395deb959c494953478fa5cec4b8008f`) · base card (sections "Audio" and "Audio and Video Length"): https://huggingface.co/google/gemma-4-E2B-it · https://ai.google.dev/gemma/docs/capabilities/audio · LiteRT-LM Gemma 4 page: https://ai.google.dev/edge/litert-lm/models/gemma-4
 - Android `TextToSpeech` / `Voice`: https://developer.android.com/reference/android/speech/tts/TextToSpeech · https://developer.android.com/reference/android/speech/tts/Voice

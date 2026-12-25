@@ -60,6 +60,16 @@ class MainActivity : ComponentActivity() {
         setContent { TranslatorTheme { TranslatorScreen(viewModel) } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.setOnScreen(true)
+    }
+
+    override fun onStop() {
+        viewModel.setOnScreen(false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         // Voices may have been installed and the volume changed while away.

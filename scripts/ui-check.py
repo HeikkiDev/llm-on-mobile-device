@@ -5,6 +5,7 @@
 
 Scenarios (default: translate; SPEC.md §11):
     translate       type a Spanish sentence, translate it, check the result
+    stop            stop a long translation halfway, then translate again: the engine must survive a cancel
     airplane        translate with no network: Android airplane mode; iOS checks the app opens no
                     socket (the Simulator shares the Mac's network and cannot go offline alone)
     kill-verifying  model left as a complete .part, app killed during "Comprobando la descarga…",
@@ -40,6 +41,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
@@ -58,7 +60,10 @@ STUDIO_JDK = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 # No ':' or trailing '.': AXe types ':' as 'Ñ' with a Spanish keyboard layout, and adb drops a trailing '.'.
 SENTENCE = "Necesito 3 cajas antes de las 10, por favor"
+LONG_TEXT = ("Primero lleva los ladrillos al muro del fondo, luego prepara el cemento con poca agua, "
+             "limpia las herramientas, guarda la escalera en la caseta y avisa al encargado antes de salir")
 LOAD_TIMEOUT_S = 180
+STOP_TIMEOUT_S = 30
 TRANSLATE_TIMEOUT_S = 120
 
 
@@ -405,8 +410,10 @@ def source_bubbles(r):
     return sum(1 for n in r.device.nodes() if not r.device.is_text_field(n) and n.label.strip().rstrip(" .") == SENTENCE)
 
 
-def translate_steps(r, s):
-    before = source_bubbles(r)  # the conversation survives relaunches: only a new bubble counts
+def type_text(r, s, text, exact=True):
+    def held(typed):  # a busy emulator drops letters; fine when the text only has to be long
+        return typed.rstrip(" .") == text if exact else len(typed) > len(text) * 0.8
+
     r.tap("Escribir")
     field = r.find("", field=True)
     if not field:
@@ -414,16 +421,21 @@ def translate_steps(r, s):
     r.device.tap(field)
     time.sleep(1)
     for attempt in range(3):
-        r.device.type(SENTENCE)
+        r.device.type(text)
         time.sleep(1)
         field = r.find("", field=True)
         typed = field.label.strip() if field else ""
-        if typed.rstrip(" .") == SENTENCE or not hasattr(r.device, "clear_field"):
+        if held(typed) or not hasattr(r.device, "clear_field"):
             break
         print(f"retyping: field held {typed!r}")
         r.device.clear_field()
         time.sleep(0.5)
-    r.check(s, "typed", typed.rstrip(" .") == SENTENCE, f"field holds {typed!r}")
+    r.check(s, "typed", held(typed), f"field holds {typed!r}")
+
+
+def translate_steps(r, s):
+    before = source_bubbles(r)  # the conversation survives relaunches: only a new bubble counts
+    type_text(r, s, SENTENCE)
     r.tap("Traducir")
 
     deadline = time.monotonic() + TRANSLATE_TIMEOUT_S
@@ -442,7 +454,9 @@ def translate_steps(r, s):
         r.check(s, "translated", False, f"no translation within {TRANSLATE_TIMEOUT_S}s")
     r.check(s, "translated", translation.rstrip(" .") != SENTENCE, f"{translation!r}")
     shot = r.results[-1][4]
-    missing = [d for d in ("3", "10") if d not in translation]
+    # Urdu, Arabic… write the digits in their own script (۳ = 3).
+    digits = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in translation)
+    missing = [d for d in ("3", "10") if d not in digits]
     r.check(s, "numbers-kept", not missing, f"missing {missing}" if missing else "3 and 10 present", shot)
     errors = [l for l in r.labels() if re.search(r"\b(error|fallado|Sin conexión)\b", l, re.I)]
     r.check(s, "no-error", not errors, f"error on screen: {errors[0]!r}" if errors else "no error text on screen", shot)
@@ -477,6 +491,34 @@ def model_moved(r, s, to):
 def scenario_translate(r):
     wait_until_ready(r, "translate")
     translate_steps(r, "translate")
+
+
+def scenario_stop(r):
+    s = "stop"
+    wait_until_ready(r, s)
+    button = r.find("HABLO YO")
+    if not button:
+        r.check(s, "button", False, "no 'HABLO YO' button")
+    type_text(r, s, LONG_TEXT, exact=False)
+    r.tap("Traducir")
+
+    def translating():
+        return any(l.startswith("Traduciendo") for l in r.labels())
+
+    def wait(condition, seconds):
+        deadline = time.monotonic() + seconds
+        while not condition():
+            if time.monotonic() > deadline:
+                return False
+            time.sleep(0.2)
+        return True
+
+    if not wait(translating, STOP_TIMEOUT_S):
+        r.check(s, "translating", False, "never saw 'Traduciendo…' (not started, or finished too soon to stop it)")
+    r.device.tap(button)  # while translating, the same button stops it
+    stopped = wait(lambda: not translating() and r.find("Escribir", timeout=0), STOP_TIMEOUT_S)
+    r.check(s, "stopped", stopped, "translation stopped" if stopped else f"still busy {STOP_TIMEOUT_S}s after the tap")
+    translate_steps(r, s)  # the engine must still work after a cancelled turn
 
 
 def scenario_airplane(r):
@@ -575,6 +617,7 @@ def scenario_low_space(r):
 
 SCENARIOS = {
     "translate": scenario_translate,
+    "stop": scenario_stop,
     "airplane": scenario_airplane,
     "kill-verifying": scenario_kill_verifying,
     "cellular": scenario_cellular,

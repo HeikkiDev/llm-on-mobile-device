@@ -25,6 +25,23 @@ class PromptTest {
     }
 
     @Test
+    fun noSpeechMarkerIsAskedForAndRecognized() {
+        assertTrue(SPEECH_SYSTEM_INSTRUCTION.endsWith("output only: $NO_SPEECH_MARKER"))
+        assertTrue(buildSpeechPrompt(spanish, punjabiPk).endsWith("output only: $NO_SPEECH_MARKER"))
+        assertTrue(isNoSpeech("[SILENCE]"))
+        assertTrue(isNoSpeech("[SILENCE]\nUrdu: خاموشی"))
+        assertTrue(isNoSpeech("Urdu: [SILENCE]"))
+        // Real words, even about silence, are speech.
+        assertFalse(isNoSpeech("No\nUrdu: نہیں"))
+        assertFalse(isNoSpeech("Silencio\nEnglish: Silence"))
+        assertFalse(isNoSpeech(""))
+        // Never shown while it streams in.
+        assertTrue(isNoSpeech("Urdu: [SIL", final = false))
+        assertFalse(isNoSpeech("Urdu: [SIL"))
+        assertFalse(isNoSpeech("Trae [dos] cajas", final = false))
+    }
+
+    @Test
     fun detectionPromptListsCodes() {
         val prompt = buildDetectionPrompt(listOf(urdu, spanish))
         assertTrue(prompt.contains("nothing else: ur, es."))
@@ -105,5 +122,16 @@ class PromptTest {
     fun cleanKeepsLabelTheSourceHad() {
         assertEquals("Spanish: hola", cleanTranslation("Spanish: hola", spanish, "Spanish: hello"))
         assertEquals("hola", cleanTranslation("Spanish: hola", spanish, "hello"))
+    }
+
+    @Test
+    fun selfTestAcceptsOnlyTheTranslation() {
+        assertTrue(SELF_TEST_INSTRUCTION.contains("from Spanish into Urdu."))
+        assertTrue(isSelfTestReply("مجھے پانی چاہیے۔"))
+        assertTrue(isSelfTestReply("مجھے پانی چاہیے\n"))
+        assertFalse(isSelfTestReply(""))
+        assertFalse(isSelfTestReply("Necesito agua"))
+        assertFalse(isSelfTestReply("设施设施设施设施"))
+        assertFalse(isSelfTestReply("مجھے پانی чаہیے Steakmargin"))
     }
 }

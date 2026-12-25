@@ -368,7 +368,7 @@
 			repositoryURL = "https://github.com/google-ai-edge/LiteRT-LM.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.18.1;
+				version = 0.21.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
