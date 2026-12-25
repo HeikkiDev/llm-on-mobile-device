@@ -651,7 +651,7 @@ final class TranslatorModel {
     private func speak(_ turn: Turn) {
         guard UIApplication.shared.applicationState == .active else { activity = .idle; return }
         cancelStandIn()
-        refreshDevice()
+        refreshVolume()
         // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
         let rate: Float = turn.side == .coworker ? 1.0 : coworkerSpeechRate
         // Speaking from now on, also while the voice is looked up, so every way to stop the voice works meanwhile.
@@ -714,12 +714,23 @@ final class TranslatorModel {
         confirmLanguage = nil
     }
 
-    func dismissLowVolume() { lowVolumeNotice = false }
+    @ObservationIgnored private var volumeDismissed = false
 
-    /// On launch, on returning to the app and before speaking: installed voices and volume may have changed.
+    func dismissLowVolume() {
+        volumeDismissed = true
+        lowVolumeNotice = false
+    }
+
+    private func refreshVolume() {
+        let low = AudioRecorder.outputVolume < lowVolume
+        if !low { volumeDismissed = false }
+        lowVolumeNotice = low && !volumeDismissed
+    }
+
+    /// Check all languages on activation. Playback still looks up the requested voice each time.
     func refreshDevice() {
         AudioRecorder.configureSession()
-        lowVolumeNotice = AudioRecorder.outputVolume < lowVolume
+        refreshVolume()
         speaker.refreshVoiceless { [weak self] in self?.voiceless = $0 }
     }
 
@@ -738,7 +749,7 @@ final class TranslatorModel {
     }
 
     private func updateTurn(_ id: Int, _ change: (inout Turn) -> Void) {
-        guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = turns.lastIndex(where: { $0.id == id }) else { return }
         change(&turns[index])
     }
 }

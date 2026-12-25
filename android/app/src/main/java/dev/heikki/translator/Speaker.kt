@@ -127,8 +127,21 @@ internal fun preferredEngine(context: Context): String? {
  */
 internal fun <T> bestVoice(language: Language, voices: List<T>, localeOf: (T) -> Locale, qualityOf: (T) -> Int): T? {
     val wanted = Locale.forLanguageTag(language.voiceLocale ?: return null)
-    val sameLanguage = voices.filter { localeOf(it).language == wanted.language }
-    val sameCountry = sameLanguage.filter { localeOf(it).country == wanted.country }
-    return (if (wanted.language == "pa") sameCountry else sameCountry.ifEmpty { sameLanguage })
-        .maxByOrNull(qualityOf)
+    // Avoid allocating two filtered lists per language while refreshing the whole picker.
+    var best: T? = null
+    var exact = false
+    var quality = Int.MIN_VALUE
+    for (voice in voices) {
+        val locale = localeOf(voice)
+        if (locale.language != wanted.language) continue
+        val regionMatches = locale.country == wanted.country
+        if (!regionMatches && (exact || wanted.language == "pa")) continue
+        val score = qualityOf(voice)
+        if (best == null || regionMatches != exact || score > quality) {
+            best = voice
+            exact = regionMatches
+            quality = score
+        }
+    }
+    return best
 }

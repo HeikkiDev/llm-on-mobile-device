@@ -3,6 +3,7 @@ package dev.heikki.translator
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class SpeakerTest {
@@ -25,6 +26,18 @@ class SpeakerTest {
         assertEquals("ar-SA", pick("ar", Fake("ar-XA", 500), Fake("ar-SA", 300))?.tag)
         assertEquals("ar-MA", pick("ary", Fake("ar-SA", 500), Fake("ar-MA", 300))?.tag)
         assertEquals("ar-XA", pick("ar", Fake("ar", 300), Fake("ar-XA", 400), Fake("ar-001", 200))?.tag)
+    }
+
+    @Test
+    fun regionOutranksQualityRegardlessOfOrderAndTiesKeepFirst() {
+        val first = Fake("ur-PK", 200)
+        val tied = Fake("ur-PK", 200)
+        val higher = Fake("ur-IN", 500)
+        val other = Fake("ur-PK", 300)
+        assertSame(first, pick("ur", higher, first, tied))
+        assertSame(first, pick("ur", first, tied, higher))
+        assertSame(other, pick("ur", first, higher, other))
+        assertSame(higher, pick("ur", higher))
     }
 
     @Test
