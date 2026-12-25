@@ -357,12 +357,12 @@
         }
       }
     },
-    "Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono y se borra al instante." : {
+    "Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono. Si falla la traducción, se conserva en memoria para reintentar hasta la siguiente traducción o hasta borrar la conversación." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Runs Google's Gemma 4 E2B (Apache-2.0 license) inside this phone. Audio is processed on the phone and deleted right away."
+            "value" : "Runs Google's Gemma 4 E2B (Apache-2.0 license) inside this phone. Audio is processed on the phone. If translation fails, the app keeps the audio in memory for Retry until you translate again or clear the conversation."
           }
         }
       }

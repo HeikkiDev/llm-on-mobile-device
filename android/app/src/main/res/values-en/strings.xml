@@ -5,7 +5,7 @@
     <bool name="english_ui">true</bool>
 
     <string name="low_ram_warning">This model is recommended for phones with 8 GB of RAM or more.</string>
-    <string name="about">Runs Google\'s Gemma 4 E2B (Apache-2.0 license) inside this phone. Audio is processed on the phone and deleted right away.</string>
+    <string name="about">Runs Google\'s Gemma 4 E2B (Apache-2.0 license) inside this phone. Audio is processed on the phone. If translation fails, the app keeps the audio in memory for Retry until you translate again or clear the conversation.</string>
 
     <string name="detect_language">Detect language</string>
     <string name="switch_ui_language_short">ES</string>

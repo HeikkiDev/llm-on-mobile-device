@@ -94,6 +94,7 @@ data class UiState(
     val coworker: Language? = null,
     val recents: List<Language> = emptyList(),
     val turns: List<Turn> = emptyList(),
+    val retryId: Long? = null,
     val activity: Activity = Activity.Idle,
     /** The side whose button pulses: it is their turn to speak. */
     val hint: Side? = null,
@@ -110,6 +111,11 @@ data class UiState(
     /** Short notice shown once in a snackbar. */
     val message: String? = null,
 )
+
+/** Only the failed turn that owns the retained input can be retried, in its original direction. */
+fun Turn.canRetry(retryId: Long?, user: Language, coworker: Language?): Boolean =
+    id == retryId && error != null && if (side == Side.Me) source == user && target == coworker
+    else source == coworker && target == user
 
 private sealed interface Request {
     class Audio(val side: Side, val wav: ByteArray) : Request
@@ -205,6 +211,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         downloadJob?.cancel()
     }
 
+    fun retryLoad() {
+        if ((_state.value.modelStatus as? ModelStatus.Error)?.loadFailed == true) load()
+    }
+
     fun deleteModelAndDownloadAgain() {
         engineScope.launch {
             mutex.withLock {
@@ -222,7 +232,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 try {
                     loadEngine()
                 } catch (e: Exception) {
-                    setStatus(ModelStatus.Error(e.message ?: text(R.string.model_load_failed), loadFailed = true))
+                    setStatus(ModelStatus.Error(text(R.string.model_load_failed), loadFailed = true))
                     return@withLock
                 }
                 setStatus(ModelStatus.Ready)
@@ -288,6 +298,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     @Synchronized
     fun setOnScreen(visible: Boolean) {
         onScreen = visible
+        if (!visible) {
+            if (_state.value.activity is Activity.Listening) turnJob?.cancel()
+            stopSpeaking()
+        }
         val (key, failures) = gpuAttempt ?: return
         prefs.edit().putInt(key, if (visible) failures + 1 else failures).commit()
     }
@@ -427,10 +441,9 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val coworker = _state.value.coworker ?: return setActivity(Activity.Idle)
         val user = userLanguage()
         val (source, target) = if (side == Side.Me) user to coworker else coworker to user
-        lastRequest = Request.Audio(side, wav)
         val id = addTurn(Turn(nextTurnId++, side, source, target), Activity.Translating(side))
         val prompt = buildSpeechPrompt(source, target)
-        runTurn(id, SPEECH_SYSTEM_INSTRUCTION, Contents.of(Content.Text(prompt), Content.AudioBytes(wav)), prompt) { raw, final ->
+        runTurn(id, Request.Audio(side, wav), SPEECH_SYSTEM_INSTRUCTION, Contents.of(Content.Text(prompt), Content.AudioBytes(wav)), prompt) { raw, final ->
             val parsed = parseSpeechTranslation(raw, target, final)
             parsed.transcript to parsed.translation
         }
@@ -444,21 +457,23 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         if (s.modelStatus != ModelStatus.Ready || text.isEmpty() || text.length > MAX_INPUT_CHARS) return
         if (s.activity !is Activity.Idle) stopSpeaking()
         if (_state.value.activity !is Activity.Idle) return
-        lastRequest = Request.Text(text)
         val user = userLanguage()
         val id = addTurn(
             Turn(nextTurnId++, Side.Me, user, coworker, transcript = text, typed = true),
             Activity.Translating(Side.Me),
         )
         turnJob = viewModelScope.launch {
-            runTurn(id, buildTextSystemInstruction(user, coworker), Contents.of(text)) { raw, _ ->
+            runTurn(id, Request.Text(text), buildTextSystemInstruction(user, coworker), Contents.of(text)) { raw, _ ->
                 text to cleanTranslation(raw, coworker, text)
             }
         }
     }
 
     fun retry(turnId: Long) {
-        if (_state.value.activity !is Activity.Idle) return
+        val state = _state.value
+        val turn = state.turns.lastOrNull() ?: return
+        if (state.activity !is Activity.Idle || turn.id != turnId ||
+            !turn.canRetry(state.retryId, userLanguage(), state.coworker)) return
         val request = lastRequest ?: return
         _state.update { s -> s.copy(turns = s.turns.filterNot { it.id == turnId }) }
         when (request) {
@@ -470,12 +485,18 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     /** Streams one inference into turn [id]; [split] maps the raw output to (transcript, translation). */
     private suspend fun runTurn(
         id: Long,
+        request: Request,
         system: String,
         contents: Contents,
         prompt: String = "",
         split: (raw: String, final: Boolean) -> Pair<String, String>,
     ) {
-        var raw = ""
+        fun fail(reason: String) {
+            lastRequest = request
+            updateTurn(id) { it.copy(done = true, translation = "", error = reason) }
+            _state.update { it.copy(activity = Activity.Idle, retryId = id) }
+        }
+        val raw: String
         try {
             raw = infer(system, contents) { partial ->
                 if (isNoSpeech(partial, prompt, final = false)) return@infer
@@ -483,15 +504,12 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 updateTurn(id) { it.copy(transcript = transcript, translation = translation) }
             }
         } catch (e: CancellationException) {
-            updateTurn(id) { it.copy(done = true, error = text(R.string.not_understood)) }
-            setActivity(Activity.Idle)
+            fail(text(R.string.not_understood))
             throw e
         } catch (e: Runaway) {
-            updateTurn(id) { it.copy(done = true, translation = "", error = text(R.string.not_understood)) }
-            return setActivity(Activity.Idle)
+            return fail(text(R.string.not_understood))
         } catch (e: Exception) {
-            updateTurn(id) { it.copy(done = true, error = e.message ?: text(R.string.translation_failed)) }
-            return setActivity(Activity.Idle)
+            return fail(text(R.string.translation_failed))
         }
         if (stopRequested) {
             stopRequested = false
@@ -514,8 +532,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
         val (transcript, translation) = split(raw, true)
         if (translation.isBlank()) {
-            updateTurn(id) { it.copy(done = true, transcript = transcript, error = text(R.string.not_understood)) }
-            return setActivity(Activity.Idle)
+            updateTurn(id) { it.copy(transcript = transcript) }
+            return fail(text(R.string.not_understood))
         }
         updateTurn(id) { it.copy(done = true, transcript = transcript, translation = translation) }
         speak(_state.value.turns.first { it.id == id })
@@ -587,6 +605,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun speak(turn: Turn) {
+        if (!onScreen) return setActivity(Activity.Idle)
         refreshDevice()
         // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
         val rate = if (turn.side == Side.Coworker) 1.0f else COWORKER_SPEECH_RATE
@@ -613,7 +632,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.activity is Activity.Translating || _state.value.activity is Activity.Detecting) return
         stopSpeaking()
         lastRequest = null
-        _state.update { it.copy(turns = emptyList(), hint = null, confirmLanguage = null) }
+        _state.update { it.copy(retryId = null, turns = emptyList(), hint = null, confirmLanguage = null) }
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
@@ -658,7 +677,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun addTurn(turn: Turn, activity: Activity): Long {
-        _state.update { it.copy(turns = it.turns + turn, activity = activity, hint = null) }
+        lastRequest = null
+        _state.update { it.copy(retryId = null, turns = it.turns + turn, activity = activity, hint = null) }
         return turn.id
     }
 

@@ -76,6 +76,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -286,7 +288,7 @@ private fun ConversationContent(
 ) {
     val coworker = state.coworker ?: return
     val context = LocalContext.current
-    var writing by rememberSaveable { mutableStateOf(false) }
+    var writing by remember { mutableStateOf(false) }
     var confirmNew by rememberSaveable { mutableStateOf(false) }
     var shown by remember { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
@@ -329,6 +331,7 @@ private fun ConversationContent(
         if (state.lowVolume) {
             Notice(stringResource(R.string.raise_volume), stringResource(R.string.ok), viewModel::dismissLowVolume)
         }
+        val user = Languages.user(booleanResource(R.bool.english_ui))
         LazyColumn(
             state = list,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -356,7 +359,7 @@ private fun ConversationContent(
                     onRepeat = { viewModel.repeat(turn.id) },
                     onStopSpeaking = viewModel::stopSpeaking,
                     onShow = { shown = turn.translation },
-                    onRetry = { viewModel.retry(turn.id) },
+                    onRetry = if (turn.canRetry(state.retryId, user, state.coworker)) ({ viewModel.retry(turn.id) }) else null,
                 )
             }
         }
@@ -564,7 +567,7 @@ private fun Bubble(
     onRepeat: () -> Unit,
     onStopSpeaking: () -> Unit,
     onShow: () -> Unit,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
 ) {
     val mine = turn.side == Side.Me
     val translatingLabel = stringResource(R.string.translating_description)
@@ -601,7 +604,11 @@ private fun Bubble(
                 }
                 turn.error?.let { error ->
                     Text(error, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
-                    FilledTonalButton(onClick = onRetry, enabled = canAct, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.retry)) }
+                    if (onRetry != null) {
+                        FilledTonalButton(onClick = onRetry, enabled = canAct, modifier = Modifier.heightIn(min = 56.dp)) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
                 }
                 if (turn.done && turn.error == null && turn.translation.isNotEmpty()) {
                     if (voiceless) {
@@ -649,21 +656,25 @@ private fun ShowFullScreen(text: String, onClose: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WritingSheet(onTranslate: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
+    var text by remember { mutableStateOf("") }
     val tooLong = text.length > MAX_INPUT_CHARS
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.write), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.write_field_label)) },
-                minLines = 3,
-                isError = tooLong,
-                shape = MaterialTheme.shapes.large,
-                supportingText = { Text("${text.length} / $MAX_INPUT_CHARS") },
-            )
+            // The field's internal editing state must also stay out of saved instance state.
+            CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.write_field_label)) },
+                    minLines = 3,
+                    maxLines = 5,
+                    isError = tooLong,
+                    shape = MaterialTheme.shapes.large,
+                    supportingText = { Text("${text.length} / $MAX_INPUT_CHARS") },
+                )
+            }
             Button(
                 onClick = { onTranslate(text) },
                 enabled = text.isNotBlank() && !tooLong,
@@ -746,7 +757,7 @@ private fun DetectionSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (Language) -> Unit, onDismiss: () -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
     val context = LocalContext.current
     val english = booleanResource(R.bool.english_ui)
     val results = remember(query, english) { Languages.search(query, english) }
@@ -892,7 +903,10 @@ private fun DownloadContent(state: UiState, viewModel: TranslatorViewModel) {
             is ModelStatus.Error -> {
                 Text(status.message, color = MaterialTheme.colorScheme.error)
                 if (status.loadFailed) {
-                    Button(onClick = viewModel::deleteModelAndDownloadAgain, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = viewModel::retryLoad, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+                        Text(stringResource(R.string.retry))
+                    }
+                    OutlinedButton(onClick = viewModel::deleteModelAndDownloadAgain, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.delete_and_download))
                     }
                 } else {

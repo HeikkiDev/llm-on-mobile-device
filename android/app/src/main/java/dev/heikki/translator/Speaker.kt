@@ -82,9 +82,10 @@ class Speaker(context: Context, private val onReady: () -> Unit) {
     fun speak(text: String, language: Language, rate: Float, onDone: () -> Unit): Boolean {
         val voice = offlineVoice(language) ?: return false
         stop()
+        // Voice packs can disappear since the last scan. Never speak using a previous/default voice.
+        if (tts.setVoice(voice) != TextToSpeech.SUCCESS) return false
         current++
         this.onDone = onDone
-        tts.voice = voice
         tts.setSpeechRate(rate)
         val params = Bundle().apply {
             putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS, "false")
