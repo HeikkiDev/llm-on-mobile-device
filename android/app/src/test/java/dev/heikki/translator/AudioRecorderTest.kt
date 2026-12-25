@@ -76,6 +76,15 @@ class AudioRecorderTest {
     }
 
     @Test
+    fun wavKeepsOnlyTheSignedSamplesInsideTheTrimmedRange() {
+        val samples = shortArrayOf(123, Short.MIN_VALUE, -1, 0, Short.MAX_VALUE, 123)
+        val bytes = wav(samples, range = 1..4)
+        assertEquals(52, bytes.size)
+        assertEquals(listOf(0, 128, 255, 255, 0, 0, 255, 127), bytes.drop(44).map { it.toInt() and 255 })
+        assertEquals(44, wav(ShortArray(0)).size)
+    }
+
+    @Test
     fun rmsOfConstantSignal() {
         assertEquals(1000.0, rms(ShortArray(FRAME_SAMPLES) { 1000 }), 0.001)
         assertEquals(0.0, rms(ShortArray(0)), 0.0)

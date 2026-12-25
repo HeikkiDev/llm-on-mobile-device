@@ -7,7 +7,8 @@ import android.media.MediaRecorder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import kotlin.coroutines.coroutineContext
 import kotlin.math.sqrt
 
@@ -75,7 +76,7 @@ class SpeechGate {
     fun recording(samples: ShortArray, total: Int = samples.size): Recording {
         if (!heardSpeech && total * 1000 / SAMPLE_RATE < MIN_HOLD_MS + RELEASE_TAIL_MS) return Recording.TooShort
         val range = keptRange(total)
-        return Recording.Speech(wav(samples.copyOfRange(range.first, range.last + 1)), heardSpeech)
+        return Recording.Speech(wav(samples, range = range), heardSpeech)
     }
 }
 
@@ -87,16 +88,17 @@ fun rms(frame: ShortArray, count: Int = frame.size): Double {
 }
 
 /** 16-bit PCM mono WAV (44-byte header, little endian). */
-fun wav(samples: ShortArray, sampleRate: Int = SAMPLE_RATE): ByteArray {
-    val dataBytes = samples.size * 2
-    val out = ByteArrayOutputStream(44 + dataBytes)
-    fun int(v: Int) = repeat(4) { out.write(v ushr (8 * it) and 0xFF) }
-    fun short(v: Int) = repeat(2) { out.write(v ushr (8 * it) and 0xFF) }
-    out.write("RIFF".toByteArray()); int(36 + dataBytes); out.write("WAVE".toByteArray())
-    out.write("fmt ".toByteArray()); int(16); short(1); short(1); int(sampleRate); int(sampleRate * 2); short(2); short(16)
-    out.write("data".toByteArray()); int(dataBytes)
-    for (s in samples) short(s.toInt())
-    return out.toByteArray()
+fun wav(samples: ShortArray, sampleRate: Int = SAMPLE_RATE, range: IntRange = samples.indices): ByteArray {
+    val count = range.last + 1 - range.first
+    val dataBytes = count * 2
+    val out = ByteBuffer.allocate(44 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+    out.put("RIFF".toByteArray()).putInt(36 + dataBytes).put("WAVEfmt ".toByteArray())
+    out.putInt(16).putShort(1).putShort(1)
+    out.putInt(sampleRate).putInt(sampleRate * 2).putShort(2).putShort(16)
+    out.put("data".toByteArray()).putInt(dataBytes)
+    // Write only the trimmed samples directly into the final byte array.
+    out.asShortBuffer().put(samples, range.first, count)
+    return out.array()
 }
 
 /** Records one turn from the microphone. Needs RECORD_AUDIO (checked by the caller). */
@@ -121,20 +123,22 @@ class AudioRecorder {
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
             maxOf(minBuffer, FRAME_SAMPLES * 2 * 4),
         )
-        check(record.state == AudioRecord.STATE_INITIALIZED) { "AudioRecord not initialized" }
         val all = ShortArray(SAMPLE_RATE * MAX_RECORDING_MS / 1000)
         var total = 0
         val gate = SpeechGate()
         val frame = ShortArray(FRAME_SAMPLES)
         var tailFrames = RELEASE_TAIL_MS / FRAME_MS
         try {
+            check(record.state == AudioRecord.STATE_INITIALIZED)
+            coroutineContext.ensureActive()
             record.startRecording()
+            check(record.recordingState == AudioRecord.RECORDSTATE_RECORDING)
             while (total < all.size && tailFrames > 0) {
                 coroutineContext.ensureActive()
                 var filled = 0
                 while (filled < FRAME_SAMPLES) {
                     val n = record.read(frame, filled, FRAME_SAMPLES - filled)
-                    check(n >= 0) { "AudioRecord.read error $n" }
+                    check(n > 0) { "AudioRecord.read error $n" }
                     filled += n
                 }
                 val count = minOf(FRAME_SAMPLES, all.size - total)
@@ -146,8 +150,11 @@ class AudioRecorder {
                 if (stopRequested) tailFrames--
             }
         } finally {
-            record.stop()
-            record.release()
+            try {
+                if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
+            } finally {
+                record.release()
+            }
         }
         return gate.recording(all, total)
     }

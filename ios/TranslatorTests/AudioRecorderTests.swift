@@ -75,6 +75,14 @@ struct AudioRecorderTests {
         #expect(int16(44 + 18) == 9)
     }
 
+    @Test func wavKeepsOnlyTheSignedSamplesInsideTheTrimmedRange() {
+        let samples: [Int16] = [123, .min, -1, 0, .max, 123]
+        let bytes = [UInt8](wav(samples[1...4]))
+        #expect(bytes.count == 52)
+        #expect(Array(bytes.dropFirst(44)) == [0, 128, 255, 255, 0, 0, 255, 127])
+        #expect(wav(samples[..<0]).count == 44)
+    }
+
     @Test func rmsOfConstantSignal() {
         #expect(abs(rms([Int16](repeating: 1000, count: frameSamples)[...]) - 1000) < 0.001)
         #expect(rms([Int16]()[...]) == 0)
