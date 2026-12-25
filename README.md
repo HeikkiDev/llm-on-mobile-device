@@ -9,7 +9,7 @@ A minimalist **on-device voice translator** for Android and iOS, for two people 
 - Two big buttons ("Hablo yo" / "Habla él"): speak, and the phone translates and reads the translation aloud. Speech recognition and translation run on the phone with Gemma 4 E2B's audio encoder; the other person's language is detected automatically and remembered between uses. The UI is in Spanish, or in English when the phone is set to English.
 - Internet is used **once**, on first launch, to download the model (~2.6 GB) from Hugging Face. After that the app is fully offline (works in airplane mode).
 - No analytics, telemetry or any other network call. Audio is processed on the phone and deleted right away.
-- Extra permission: microphone (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`), asked on the first mic tap.
+- Extra permission: microphone (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`), asked on the first mic press.
 - Install the Spanish voice (and the other person's, e.g. Urdu) once, on Wi-Fi: Android *Settings → Accessibility → Text-to-speech output → Speech Services by Google → Install voice data*; iOS *Settings → Accessibility → Spoken Content → Voices*. On Android the app's **Instalar** button opens the same screen (Google's engine is used whenever it is installed, even if the phone's default engine is another). Google offers **Urdu (Pakistan)** (~61 MB) and **Sindhi (India)**, which also reads Arabic-script Sindhi; there is no Pashto or Pakistani Punjabi voice, so Pakistani Punjabi is read by the Urdu voice (same script, Urdu accent). iOS has no Urdu voice: on iPhone, Urdu is spoken by the Hindi voice, from a second translation made only for it, while the screen shows the Urdu text. Languages without an offline voice are shown in large text instead.
 
 > **Status:** work in progress. See [`SPEC.md`](SPEC.md) (source of truth).
@@ -103,7 +103,7 @@ The app starts speaking when the turn ends; the time the system voice takes to s
 - **Memory:** 8 GB RAM recommended; on smaller phones translation can be slow or the app may be closed by the system. A warning is shown.
 - **GPU or CPU:** the apps try the GPU when they load the model and switch to the CPU by themselves if it is missing, fails or gives a wrong answer to a short test. The CPU is slower. After two failed attempts the GPU is not tried again until the app is updated.
 - **Numbers on the Pixel 10a:** its GPU is reported to change digits with this model and older LiteRT-LM versions. Not checked yet on 0.21.0 ([SPEC.md](SPEC.md) §4.3).
-- **Voice input:** up to 30 s per turn; stops after 2.5 s of silence or a tap; cancelled if no speech in 8 s. Silence detection is volume-based, so loud sites may need a tap to stop.
+- **Voice input:** hold the button while speaking, release to translate; up to 30 s per turn.
 - **Typed input:** up to 1,000 characters.
 - **Output:** capped at 1,500 characters; longer or looping output is cancelled ("No he entendido").
 - **No history:** each turn is translated on its own; earlier turns are not sent to the model.

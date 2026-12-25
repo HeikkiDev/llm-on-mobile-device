@@ -34,6 +34,18 @@ struct PromptTests {
         #expect(!isNoSpeech("Trae [dos] cajas", isFinal: false))
     }
 
+    @Test func repeatedInstructionsAreNoSpeech() {
+        let prompt = buildSpeechPrompt(source: spanish, target: punjabiPk)
+        let echo = "When formatting the answer, first output the transcription in Spanish, then one newline"
+        #expect(isNoSpeech(echo, prompt: prompt))
+        #expect(isNoSpeech("\(echo)\nSpanish: Cuando formatee la respuesta", prompt: prompt))
+        for n in 1...echo.count { #expect(isNoSpeech(String(echo.prefix(n)), prompt: prompt, isFinal: false)) }
+        // A short answer that also appears in the prompt is only held back while it streams.
+        #expect(!isNoSpeech("then", prompt: prompt))
+        #expect(!isNoSpeech("Trae la escalera y el martillo.", prompt: prompt))
+        #expect(!isNoSpeech("Sí", prompt: prompt, isFinal: false))
+    }
+
     @Test func detectionPromptListsCodes() {
         let prompt = buildDetectionPrompt([urdu, spanish])
         #expect(prompt.contains("nothing else: ur, es."))

@@ -14,8 +14,12 @@ import kotlin.math.sqrt
 // Gemma 4 audio input: 16 kHz mono, at most 30 s (model card). SPEC §7.1.
 const val SAMPLE_RATE = 16_000
 const val MAX_RECORDING_MS = 30_000
-const val SILENCE_TO_STOP_MS = 2_500
-const val NO_SPEECH_TIMEOUT_MS = 8_000
+
+/** Recorded after the button is released, so the last syllable is not cut. */
+const val RELEASE_TAIL_MS = 300
+
+/** A shorter press is a tap by someone who doesn't know the button must be held. */
+const val MIN_HOLD_MS = 500
 const val FRAME_MS = 30
 const val FRAME_SAMPLES = SAMPLE_RATE * FRAME_MS / 1000
 
@@ -24,18 +28,17 @@ private const val SPEECH_FACTOR = 3.0
 private const val MIN_SPEECH_RMS = 250.0
 private const val SPEECH_FRAMES_TO_START = 3
 private const val PADDING_MS = 300
-private const val MIN_MANUAL_MS = 500
 
 sealed interface Recording {
-    data class Speech(val wav: ByteArray, val durationMs: Int) : Recording
-    data object NoSpeech : Recording
+    /** [heardSpeech] is false when nothing stood out from the background: silence, or a very quiet voice. */
+    class Speech(val wav: ByteArray, val heardSpeech: Boolean) : Recording
+    data object TooShort : Recording
 }
-
-enum class GateEvent { Continue, Stop, NoSpeech }
 
 /**
  * Energy-based voice activity detection over 30 ms frames. The noise floor follows the quietest
- * recent frames; "speech" is a few consecutive frames well above it. Pure, so it is unit-tested.
+ * recent frames; "speech" is a few consecutive frames well above it. It only trims the silence around the speech:
+ * the button decides when a recording ends. Pure, so it is unit-tested.
  */
 class SpeechGate {
     var frames = 0; private set
@@ -46,7 +49,7 @@ class SpeechGate {
 
     val heardSpeech get() = firstSpeechFrame >= 0
 
-    fun accept(rms: Double): GateEvent {
+    fun accept(rms: Double) {
         frames++
         if (floor < 0 || rms < floor) floor = rms
         val loud = rms > maxOf(floor * SPEECH_FACTOR, MIN_SPEECH_RMS)
@@ -57,13 +60,6 @@ class SpeechGate {
             if (firstSpeechFrame < 0) firstSpeechFrame = frames - SPEECH_FRAMES_TO_START
             lastSpeechFrame = frames - 1
         }
-        val elapsedMs = frames * FRAME_MS
-        return when {
-            elapsedMs >= MAX_RECORDING_MS -> if (heardSpeech) GateEvent.Stop else GateEvent.NoSpeech
-            !heardSpeech && elapsedMs >= NO_SPEECH_TIMEOUT_MS -> GateEvent.NoSpeech
-            heardSpeech && (frames - 1 - lastSpeechFrame) * FRAME_MS >= SILENCE_TO_STOP_MS -> GateEvent.Stop
-            else -> GateEvent.Continue
-        }
     }
 
     /** Sample range to keep: speech plus a little padding, or everything if speech was never detected. */
@@ -73,6 +69,13 @@ class SpeechGate {
         val start = maxOf(0, firstSpeechFrame - pad) * FRAME_SAMPLES
         val end = minOf(totalSamples, (lastSpeechFrame + 1 + pad) * FRAME_SAMPLES)
         return start until end
+    }
+
+    /** The turn's result once recording ends: trimmed speech as WAV, or [Recording.TooShort]. */
+    fun recording(samples: ShortArray, total: Int = samples.size): Recording {
+        if (!heardSpeech && total * 1000 / SAMPLE_RATE < MIN_HOLD_MS + RELEASE_TAIL_MS) return Recording.TooShort
+        val range = keptRange(total)
+        return Recording.Speech(wav(samples.copyOfRange(range.first, range.last + 1)), heardSpeech)
     }
 }
 
@@ -100,14 +103,18 @@ fun wav(samples: ShortArray, sampleRate: Int = SAMPLE_RATE): ByteArray {
 class AudioRecorder {
     @Volatile private var stopRequested = false
 
-    /** Tap-to-stop: ends the current recording and keeps what was said. */
+    /** The button was released: ends the current recording a moment later and keeps what was said. */
     fun requestStop() {
         stopRequested = true
     }
 
+    suspend fun record(onLevel: (level: Float, elapsedMs: Int) -> Unit): Recording {
+        stopRequested = false // Before changing threads: a quick tap may ask to stop before the microphone is open.
+        return withContext(Dispatchers.IO) { capture(onLevel) }
+    }
+
     @SuppressLint("MissingPermission")
-    suspend fun record(onLevel: (level: Float, elapsedMs: Int) -> Unit): Recording = withContext(Dispatchers.IO) {
-        stopRequested = false
+    private suspend fun capture(onLevel: (level: Float, elapsedMs: Int) -> Unit): Recording {
         val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val record = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
@@ -119,9 +126,10 @@ class AudioRecorder {
         var total = 0
         val gate = SpeechGate()
         val frame = ShortArray(FRAME_SAMPLES)
+        var tailFrames = RELEASE_TAIL_MS / FRAME_MS
         try {
             record.startRecording()
-            while (true) {
+            while (total < all.size && tailFrames > 0) {
                 coroutineContext.ensureActive()
                 var filled = 0
                 while (filled < FRAME_SAMPLES) {
@@ -133,19 +141,14 @@ class AudioRecorder {
                 frame.copyInto(all, total, 0, count)
                 total += count
                 val level = rms(frame)
-                val event = gate.accept(level)
+                gate.accept(level)
                 onLevel((level / 4000.0).coerceIn(0.0, 1.0).toFloat(), gate.frames * FRAME_MS)
-                if (stopRequested) break
-                if (event == GateEvent.NoSpeech) return@withContext Recording.NoSpeech
-                if (event == GateEvent.Stop) break
+                if (stopRequested) tailFrames--
             }
         } finally {
             record.stop()
             record.release()
         }
-        if (!gate.heardSpeech && total * 1000 / SAMPLE_RATE < MIN_MANUAL_MS) return@withContext Recording.NoSpeech
-        val range = gate.keptRange(total)
-        val kept = all.copyOfRange(range.first, range.last + 1)
-        Recording.Speech(wav(kept), kept.size * 1000 / SAMPLE_RATE)
+        return gate.recording(all, total)
     }
 }

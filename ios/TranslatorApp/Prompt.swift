@@ -24,9 +24,12 @@ func buildSpeechPrompt(source: Language, target: Language) -> String {
 }
 
 /// True when the model heard no speech; it may write the marker after a label ("Urdu: [SILENCE]").
-/// While streaming (`isFinal` false) also when the text ends in the start of the marker, so it is never shown.
-func isNoSpeech(_ raw: String, isFinal: Bool = true) -> Bool {
+/// Also when it repeats its instructions (`prompt`), which it sometimes does before the marker or instead of it.
+/// While streaming (`isFinal` false) also when the text may be the start of either, so they are never shown.
+func isNoSpeech(_ raw: String, prompt: String = "", isFinal: Bool = true) -> Bool {
     if raw.contains(noSpeechMarker) { return true }
+    let start = raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24)
+    if start.count == 24 || !isFinal, !start.isEmpty, prompt.contains(start) { return true }
     guard !isFinal, let bracket = raw.lastIndex(of: "[") else { return false }
     return noSpeechMarker.hasPrefix(raw[bracket...])
 }

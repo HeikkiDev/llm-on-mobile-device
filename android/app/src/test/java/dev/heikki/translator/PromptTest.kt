@@ -42,6 +42,19 @@ class PromptTest {
     }
 
     @Test
+    fun repeatedInstructionsAreNoSpeech() {
+        val prompt = buildSpeechPrompt(spanish, punjabiPk)
+        val echo = "When formatting the answer, first output the transcription in Spanish, then one newline"
+        assertTrue(isNoSpeech(echo, prompt))
+        assertTrue(isNoSpeech("$echo\nSpanish: Cuando formatee la respuesta", prompt))
+        for (n in 1..echo.length) assertTrue(isNoSpeech(echo.take(n), prompt, final = false))
+        // A short answer that also appears in the prompt is only held back while it streams.
+        assertFalse(isNoSpeech("then", prompt))
+        assertFalse(isNoSpeech("Trae la escalera y el martillo.", prompt))
+        assertFalse(isNoSpeech("Sí", prompt, final = false))
+    }
+
+    @Test
     fun detectionPromptListsCodes() {
         val prompt = buildDetectionPrompt(listOf(urdu, spanish))
         assertTrue(prompt.contains("nothing else: ur, es."))

@@ -62,7 +62,7 @@ struct ContentView: View {
         } message: {
             Text("Para traducir lo que se dice, la app necesita el micrófono. El audio nunca sale del teléfono.")
         }
-        .overlay { MessageToast() }
+        .overlay { if model.detectSheet == nil { MessageToast() } }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             model.releaseIfIdle()
         }
@@ -219,7 +219,7 @@ private struct ConversationView: View {
                             Notice(text: String(localized: "Sube el volumen 🔊", bundle: .ui), action: String(localized: "Vale", bundle: .ui)) { model.dismissLowVolume() }
                         }
                         if model.turns.isEmpty {
-                            Text("Toca un botón y habla. La traducción se dice en voz alta.")
+                            Text("Mantén pulsado un botón mientras hablas. La traducción se dice en voz alta.")
                                 .font(.title3)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -352,18 +352,18 @@ private struct MicButton: View {
         let (title, subtitle): (String, String?) =
             if listening {
                 (String(localized: "Escuchando…", bundle: .ui),
-                 elapsedMs >= warnRecordingMs ? String(localized: "Termina la frase…", bundle: .ui) : String(localized: "toca para terminar", bundle: .ui))
+                 elapsedMs >= warnRecordingMs ? String(localized: "Termina la frase…", bundle: .ui) : String(localized: "suelta al acabar", bundle: .ui))
             }
             else if translating { (String(localized: "Traduciendo…", bundle: .ui), String(localized: "toca para parar", bundle: .ui)) }
             else if speaking { (String(localized: "Hablando…", bundle: .ui), String(localized: "toca para parar", bundle: .ui)) }
-            else { (label, nil) }
+            else { (label, String(localized: "mantén pulsado", bundle: .ui)) }
         let pulse = model.hint == side && activity == .idle
-        return Button { model.onMic(side) } label: {
+        return Button {} label: {
             VStack(spacing: 6) {
                 if translating {
                     ProgressView().controlSize(wideLayout ? .regular : .large).tint(.white)
                 } else {
-                    Image(systemName: listening || speaking ? "stop.fill" : "mic.fill")
+                    Image(systemName: speaking ? "stop.fill" : "mic.fill")
                         .font(.system(size: wideLayout ? 28 : 36))
                 }
                 Text(title)
@@ -385,12 +385,62 @@ private struct MicButton: View {
         .buttonStyle(.glassProminent)
         .buttonBorderShape(.roundedRectangle(radius: 28))
         .tint(side == .me ? .blue : .orange)
+        .modifier(HoldToTalk(side: side, label: title, hint: subtitle ?? ""))
         .disabled(!enabled)
         .phaseAnimator(pulse ? [1.0, 1.05] : [1.0]) { content, scale in
             content.scaleEffect(scale)
         } animation: { _ in .easeInOut(duration: 0.7) }
-        .accessibilityLabel(title)
-        .accessibilityHint(subtitle ?? "")
+    }
+}
+
+/// Records while the finger is down (§7.1), also if it slides off the button.
+private struct HoldToTalk: ViewModifier {
+    @Environment(TranslatorModel.self) private var model
+    let side: Side
+    var detecting = false
+    let label: String
+    let hint: String
+
+    func body(content: Content) -> some View {
+        content
+            .gesture(Press { pressed in
+                if pressed { model.pressMic(side, detecting: detecting) } else { model.releaseMic(side) }
+            })
+            .accessibilityRepresentation {
+                Button(label) { model.toggleMic(side, detecting: detecting) }
+                    .accessibilityHint(hint)
+            }
+    }
+}
+
+/// Finger down (true) and up (false). UIKit's recognizer reports the touch at once; SwiftUI's own gestures wait first to
+/// see if it is a scroll or a tap, and the start of the sentence was lost. A touch cancelled by the system also ends in
+/// false, so a recording can't be left running.
+private struct Press: UIGestureRecognizerRepresentable {
+    let onChange: (Bool) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0
+        recognizer.allowableMovement = .infinity
+        recognizer.cancelsTouchesInView = false
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        switch recognizer.state {
+        case .began: onChange(true)
+        case .ended, .cancelled, .failed: onChange(false)
+        default: break
+        }
+    }
+
+    /// Never waits for the button's or the scroll view's gestures.
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool { true }
     }
 }
 
@@ -646,8 +696,8 @@ private struct DetectionSheet: View {
                 Text("Pídele que diga una frase en su idioma")
                     .font(.title2.bold())
                     .multilineTextAlignment(.center)
-                Button { model.onMic(.coworker, detecting: true) } label: {
-                    Image(systemName: listening ? "stop.fill" : "mic.fill")
+                Button {} label: {
+                    Image(systemName: "mic.fill")
                         .font(.system(size: 64))
                         .foregroundStyle(.white)
                         .frame(width: 160, height: 160)
@@ -655,17 +705,21 @@ private struct DetectionSheet: View {
                 .buttonStyle(.glassProminent)
                 .buttonBorderShape(.circle)
                 .tint(.orange)
+                .modifier(HoldToTalk(
+                    side: .coworker, detecting: true,
+                    label: listening ? String(localized: "Terminar", bundle: .ui) : String(localized: "Escuchar", bundle: .ui),
+                    hint: ""
+                ))
                 .disabled(!canListen)
-                .accessibilityLabel(listening ? String(localized: "Terminar", bundle: .ui) : String(localized: "Escuchar", bundle: .ui))
-                if listening {
-                    Text("Escuchando… toca para terminar").font(.headline)
-                    ProgressView(value: Double(level)).frame(maxWidth: 200)
-                }
+                Text(listening ? String(localized: "Escuchando… suelta para terminar", bundle: .ui) : String(localized: "Mantén pulsado mientras habla", bundle: .ui))
+                    .font(.headline)
+                ProgressView(value: Double(level)).frame(maxWidth: 200).opacity(listening ? 1 : 0)
                 Button("Buscar en la lista", action: onSearch).frame(minHeight: 44)
             }
         }
         .padding(24)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { MessageToast() } // The one behind the sheet would be hidden.
         .presentationDetents([.medium, .large])
     }
 }

@@ -8,6 +8,7 @@ let maxInputChars = 1000
 var lowRamWarning: String { String(localized: "Este modelo está recomendado para móviles con 8 GB de RAM o más.", bundle: .ui) }
 var notUnderstood: String { String(localized: "No he entendido, repite más despacio", bundle: .ui) }
 var nothingHeard: String { String(localized: "No he oído nada", bundle: .ui) }
+private var holdToTalk: String { String(localized: "Mantén pulsado para hablar", bundle: .ui) }
 var ownLanguageDetected: String { String(localized: "Eso parece español. Pídele a tu compañero que diga una frase.", bundle: .ui) }
 private let maxNumTokens = 4096
 private let lowRamBytes: UInt64 = 7_500_000_000
@@ -118,6 +119,8 @@ final class TranslatorModel {
     /// The extra inference for a stand-in voice. Any other inference waits for it to end: one at a time.
     @ObservationIgnored private var standInTask: Task<String?, Never>?
     @ObservationIgnored private var stopRequested = false
+    /// The finger is on a mic button.
+    @ObservationIgnored private var micHeld = false
     @ObservationIgnored private var usesGpu = false
     /// The GPU self-test while it runs. Apart from `conversation`, so that Stop doesn't fail the test.
     @ObservationIgnored private var selfTest: Conversation?
@@ -346,11 +349,11 @@ final class TranslatorModel {
 
     // MARK: Turns
 
-    /// A tap on "Hablo yo" / "Habla él" (or the detection mic): start, stop, or barge in (§7.1, §8.2).
-    func onMic(_ side: Side, detecting: Bool = false) {
+    /// "Hablo yo" / "Habla él" (or the detection mic) pressed: record while held, stop, or barge in (§7.1, §8.2).
+    func pressMic(_ side: Side, detecting: Bool = false) {
+        micHeld = true
         switch activity {
-        case .listening(let listeningSide, _, _, _):
-            if listeningSide == side { recorder.requestStop() }
+        case .listening: break
         case .translating(let translatingSide):
             if translatingSide == side { stop() }
         case .speaking(let turnId):
@@ -365,9 +368,18 @@ final class TranslatorModel {
         }
     }
 
+    func releaseMic(_ side: Side) {
+        micHeld = false
+        if case .listening(side, _, _, _) = activity { recorder.requestStop() }
+    }
+
+    /// VoiceOver and Switch Control can't hold a button: one activation starts, the next one ends.
+    func toggleMic(_ side: Side, detecting: Bool = false) {
+        if case .listening(side, _, _, _) = activity { releaseMic(side) } else { pressMic(side, detecting: detecting) }
+    }
+
     private func listen(_ side: Side, detecting: Bool) {
         guard status == .ready, coworker != nil || detecting else { return }
-        refreshDevice()
         activity = .listening(side, detecting: detecting)
         hint = nil
         message = nil
@@ -375,6 +387,12 @@ final class TranslatorModel {
             guard await AudioRecorder.requestPermission() else {
                 activity = .idle
                 micDenied = true
+                return
+            }
+            // Released before the microphone opened: a tap, or the permission was just asked.
+            guard micHeld else {
+                activity = .idle
+                message = holdToTalk
                 return
             }
             let recording: Recording
@@ -392,10 +410,14 @@ final class TranslatorModel {
                 return
             }
             switch recording {
-            case .noSpeech:
+            case .tooShort:
+                activity = .idle
+                message = holdToTalk
+            // Detection always names a language, even for silence.
+            case .speech(_, _, heardSpeech: false) where detecting:
                 activity = .idle
                 message = nothingHeard
-            case .speech(let wav, _):
+            case .speech(let wav, _, _):
                 if detecting { await detect(wav) } else { await translateAudio(side, wav) }
             }
         }
@@ -427,8 +449,8 @@ final class TranslatorModel {
         let (source, target) = side == .me ? (user, coworker) : (coworker, user)
         lastRequest = .audio(side, wav)
         let id = addTurn(Turn(id: nextId(), side: side, source: source, target: target), activity: .translating(side))
-        let prompt = Message(of: .text(buildSpeechPrompt(source: source, target: target)), .audioData(wav))
-        await runTurn(id, system: speechSystemInstruction, message: prompt) { raw, isFinal in
+        let prompt = buildSpeechPrompt(source: source, target: target)
+        await runTurn(id, system: speechSystemInstruction, message: Message(of: .text(prompt), .audioData(wav)), prompt: prompt) { raw, isFinal in
             let parsed = parseSpeechTranslation(raw, target: target, isFinal: isFinal)
             return (parsed.transcript, parsed.translation)
         }
@@ -463,12 +485,12 @@ final class TranslatorModel {
     }
 
     /// Streams one inference into turn `id`; `split` maps the raw output to (transcript, translation).
-    private func runTurn(_ id: Int, system: String, message: Message,
+    private func runTurn(_ id: Int, system: String, message: Message, prompt: String = "",
                          split: (_ raw: String, _ isFinal: Bool) -> (String, String)) async {
         let raw: String
         do {
             raw = try await infer(system: system, message: message) { partial in
-                if isNoSpeech(partial, isFinal: false) { return }
+                if isNoSpeech(partial, prompt: prompt, isFinal: false) { return }
                 let (transcript, translation) = split(partial, false)
                 updateTurn(id) { $0.transcript = transcript; $0.translation = translation }
             }
@@ -494,7 +516,7 @@ final class TranslatorModel {
             activity = .idle
             return
         }
-        if isNoSpeech(raw) {
+        if isNoSpeech(raw, prompt: prompt) {
             turns.removeAll { $0.id == id }
             activity = .idle
             self.message = nothingHeard
@@ -667,7 +689,7 @@ final class TranslatorModel {
 
     func dismissLowVolume() { lowVolumeNotice = false }
 
-    /// On launch, on returning to the app and before each turn: installed voices and volume may have changed.
+    /// On launch, on returning to the app and before speaking: installed voices and volume may have changed.
     func refreshDevice() {
         AudioRecorder.configureSession()
         lowVolumeNotice = AudioRecorder.outputVolume < lowVolume

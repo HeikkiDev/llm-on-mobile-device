@@ -16,6 +16,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,12 +77,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.booleanResource
@@ -116,18 +121,14 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
     val context = LocalContext.current
     var picker by remember { mutableStateOf<List<Language>?>(null) } // non-null = open, with "Parecidos" first
     var micDenied by rememberSaveable { mutableStateOf(false) }
-    var pendingMic by remember { mutableStateOf<Pair<Side, Boolean>?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val pending = pendingMic
-        pendingMic = null
-        if (granted && pending != null) viewModel.onMic(pending.first, pending.second) else if (!granted) micDenied = true
+        if (granted) viewModel.showHoldToTalk() else micDenied = true
     }
-    // RECORD_AUDIO is requested on the first mic tap, never at launch (SPEC §7.1).
+    // RECORD_AUDIO is requested on the first mic press, never at launch (SPEC §7.1).
     val mic: (Side, Boolean) -> Unit = { side, detecting ->
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            viewModel.onMic(side, detecting)
+            viewModel.pressMic(side, detecting)
         } else {
-            pendingMic = side to detecting
             permission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
@@ -166,19 +167,8 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
                 },
             )
         },
-        // Larger than the default, to be seen at a glance in sunlight.
         snackbarHost = {
-            SnackbarHost(snackbar) { data ->
-                Snackbar(Modifier.padding(12.dp), shape = RoundedCornerShape(24.dp)) {
-                    Text(
-                        data.visuals.message,
-                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
+            SnackbarHost(snackbar) { ShortNotice(it.visuals.message, Modifier.padding(12.dp)) }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
@@ -208,7 +198,9 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
         DetectionSheet(
             sheet = sheet,
             activity = state.activity,
-            onMic = { mic(Side.Coworker, true) },
+            message = state.message,
+            onPress = { mic(Side.Coworker, true) },
+            onRelease = { viewModel.releaseMic(Side.Coworker) },
             onRetry = viewModel::openDetection,
             onSearch = {
                 viewModel.closeDetection()
@@ -268,6 +260,7 @@ private fun ChooseLanguage(state: UiState, onDetect: () -> Unit, onSearch: () ->
         )
         Button(
             onClick = onDetect,
+            colors = sideButtonColors(Side.Coworker),
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
         ) { Text(stringResource(R.string.let_coworker_speak), style = MaterialTheme.typography.headlineSmall) }
@@ -375,11 +368,13 @@ private fun ConversationContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     MicButton(
                         side = Side.Me, label = stringResource(R.string.i_speak), state = state,
-                        modifier = Modifier.weight(1f), onClick = { mic(Side.Me, false) },
+                        modifier = Modifier.weight(1f),
+                        onPress = { mic(Side.Me, false) }, onRelease = { viewModel.releaseMic(Side.Me) },
                     )
                     MicButton(
                         side = Side.Coworker, label = stringResource(R.string.coworker_speaks), state = state,
-                        modifier = Modifier.weight(1f), onClick = { mic(Side.Coworker, false) },
+                        modifier = Modifier.weight(1f),
+                        onPress = { mic(Side.Coworker, false) }, onRelease = { viewModel.releaseMic(Side.Coworker) },
                     )
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -427,6 +422,20 @@ private fun ConversationContent(
     shown?.let { text -> ShowFullScreen(text) { shown = null } }
 }
 
+/** "No he oído nada", …: larger than the default snackbar, to be seen at a glance in sunlight. */
+@Composable
+private fun ShortNotice(text: String, modifier: Modifier = Modifier) {
+    Snackbar(modifier, shape = RoundedCornerShape(24.dp)) {
+        Text(
+            text,
+            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 @Composable
 private fun Notice(text: String, action: String, onAction: () -> Unit) {
     Card(
@@ -442,7 +451,7 @@ private fun Notice(text: String, action: String, onAction: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MicButton(side: Side, label: String, state: UiState, modifier: Modifier, onClick: () -> Unit) {
+private fun MicButton(side: Side, label: String, state: UiState, modifier: Modifier, onPress: () -> Unit, onRelease: () -> Unit) {
     val activity = state.activity
     val speakingSide = (activity as? Activity.Speaking)?.let { a -> state.turns.firstOrNull { it.id == a.turnId }?.side }
     val listening = activity is Activity.Listening && activity.side == side && !activity.detecting
@@ -461,30 +470,27 @@ private fun MicButton(side: Side, label: String, state: UiState, modifier: Modif
             animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "scale",
         ).value
     } else 1f
-    val colors = if (side == Side.Me) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(
-        containerColor = MaterialTheme.colorScheme.tertiary,
-        contentColor = MaterialTheme.colorScheme.onTertiary,
-    )
     val (title, subtitle) = when {
         listening -> stringResource(R.string.listening) to stringResource(
-            if ((activity as Activity.Listening).elapsedMs >= WARN_RECORDING_MS) R.string.finish_sentence else R.string.tap_to_finish
+            if ((activity as Activity.Listening).elapsedMs >= WARN_RECORDING_MS) R.string.finish_sentence else R.string.release_when_done
         )
         translating -> stringResource(R.string.translating) to stringResource(R.string.tap_to_stop)
         speaking -> stringResource(R.string.speaking) to stringResource(R.string.tap_to_stop)
-        else -> label to null
+        else -> label to stringResource(R.string.hold_to_talk)
     }
     Button(
-        onClick = onClick,
+        onClick = if (listening) onRelease else onPress, // TalkBack and keyboard only; see holdToTalk.
         enabled = enabled,
-        colors = colors,
+        colors = sideButtonColors(side),
         shapes = ButtonDefaults.shapes(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
-        modifier = modifier.heightIn(min = 140.dp).graphicsLayer { scaleX = scale; scaleY = scale },
+        modifier = modifier.heightIn(min = 140.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+            .holdToTalk(enabled, onPress, onRelease),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when {
-                translating -> LoadingIndicator(Modifier.size(40.dp), color = LocalContentColorOrWhite(side))
-                listening || speaking -> Icon(AppIcons.Stop, contentDescription = null, modifier = Modifier.size(40.dp))
+                translating -> LoadingIndicator(Modifier.size(40.dp), color = Color.White)
+                speaking -> Icon(AppIcons.Stop, contentDescription = null, modifier = Modifier.size(40.dp))
                 else -> Icon(AppIcons.Mic, contentDescription = null, modifier = Modifier.size(40.dp))
             }
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -492,17 +498,42 @@ private fun MicButton(side: Side, label: String, state: UiState, modifier: Modif
                 LinearProgressIndicator(
                     progress = { (activity as Activity.Listening).level },
                     modifier = Modifier.fillMaxWidth(0.8f).height(6.dp),
-                    color = LocalContentColorOrWhite(side),
+                    color = Color.White,
+                    trackColor = Color.White.copy(alpha = 0.3f),
                 )
             }
-            subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 2) }
+            Text(subtitle, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 2)
         }
     }
 }
 
 @Composable
-private fun LocalContentColorOrWhite(side: Side): Color =
-    if (side == Side.Me) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onTertiary
+private fun sideButtonColors(side: Side) = ButtonDefaults.buttonColors(containerColor = sideColor(side), contentColor = Color.White)
+
+/**
+ * Records while the finger is down (§7.1), also if it slides off the button. The touch is consumed, so a parent can't
+ * scroll with it and the button's own onClick is left for TalkBack and keyboards, which can't hold.
+ */
+@Composable
+private fun Modifier.holdToTalk(enabled: Boolean, onPress: () -> Unit, onRelease: () -> Unit): Modifier {
+    val press by rememberUpdatedState(onPress)
+    val release by rememberUpdatedState(onRelease)
+    return pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitEachGesture {
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            press()
+            try {
+                do {
+                    val finger = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                    finger?.consume()
+                } while (finger?.pressed == true)
+            } finally {
+                release()
+            }
+        }
+    }
+}
 
 /** Light tick when listening starts, double tick when it stops (§7.2). No VIBRATE permission needed. */
 @Composable
@@ -541,7 +572,8 @@ private fun Bubble(
         Card(
             modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(0.88f),
             colors = CardDefaults.cardColors(
-                containerColor = if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
+                containerColor = sideBubbleColor(turn.side),
+                contentColor = MaterialTheme.colorScheme.onBackground,
             ),
             shape = MaterialTheme.shapes.extraLarge,
         ) {
@@ -648,7 +680,9 @@ private fun WritingSheet(onTranslate: (String) -> Unit, onDismiss: () -> Unit) {
 private fun DetectionSheet(
     sheet: DetectSheet,
     activity: Activity,
-    onMic: () -> Unit,
+    message: String?,
+    onPress: () -> Unit,
+    onRelease: () -> Unit,
     onRetry: () -> Unit,
     onSearch: () -> Unit,
     onDismiss: () -> Unit,
@@ -677,24 +711,30 @@ private fun DetectionSheet(
                         style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center,
                     )
+                    val enabled = activity is Activity.Idle || listening?.detecting == true
                     Button(
-                        onClick = onMic,
-                        enabled = activity is Activity.Idle || listening?.detecting == true,
-                        modifier = Modifier.size(160.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.tertiary,
-                            contentColor = MaterialTheme.colorScheme.onTertiary,
-                        ),
+                        onClick = if (listening != null) onRelease else onPress, // TalkBack and keyboard only; see holdToTalk.
+                        enabled = enabled,
+                        modifier = Modifier.size(160.dp).holdToTalk(enabled, onPress, onRelease),
+                        colors = sideButtonColors(Side.Coworker),
                     ) {
                         Icon(
-                            if (listening != null) AppIcons.Stop else AppIcons.Mic,
+                            AppIcons.Mic,
                             contentDescription = stringResource(if (listening != null) R.string.finish else R.string.listen),
                             modifier = Modifier.size(64.dp),
                         )
                     }
-                    if (listening != null) {
-                        Text(stringResource(R.string.listening_tap_to_finish), style = MaterialTheme.typography.titleMedium)
-                        LinearProgressIndicator(progress = { listening.level }, modifier = Modifier.fillMaxWidth(0.6f).height(6.dp))
+                    Text(
+                        stringResource(if (listening != null) R.string.listening_release_to_finish else R.string.hold_while_speaking),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    // Fixed height: the button must not move under the finger.
+                    Box(Modifier.heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
+                        if (listening != null) {
+                            LinearProgressIndicator(progress = { listening.level }, modifier = Modifier.fillMaxWidth(0.6f).height(6.dp))
+                        } else {
+                            message?.let { ShortNotice(it) } // The snackbar is behind the sheet.
+                        }
                     }
                     TextButton(onClick = onSearch, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.search_list)) }
                 }

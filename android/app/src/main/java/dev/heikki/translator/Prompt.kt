@@ -27,10 +27,13 @@ fun buildSpeechPrompt(source: Language, target: Language): String = buildString 
 
 /**
  * True when the model heard no speech; it may write the marker after a label ("Urdu: [SILENCE]").
- * While streaming ([final] = false) also when the text ends in the start of the marker, so it is never shown.
+ * Also when it repeats its instructions ([prompt]), which it sometimes does before the marker or instead of it.
+ * While streaming ([final] = false) also when the text may be the start of either, so they are never shown.
  */
-fun isNoSpeech(raw: String, final: Boolean = true): Boolean {
+fun isNoSpeech(raw: String, prompt: String = "", final: Boolean = true): Boolean {
     if (NO_SPEECH_MARKER in raw) return true
+    val start = raw.trim().take(24)
+    if ((start.length == 24 || !final) && start.isNotEmpty() && start in prompt) return true
     val bracket = raw.lastIndexOf('[')
     return !final && bracket >= 0 && NO_SPEECH_MARKER.startsWith(raw.substring(bracket))
 }

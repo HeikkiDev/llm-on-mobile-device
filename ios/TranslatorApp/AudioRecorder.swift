@@ -6,8 +6,10 @@ import Synchronization
 let audioSampleRate = 16_000
 let maxRecordingMs = 30_000
 let warnRecordingMs = 25_000
-let silenceToStopMs = 2_500
-let noSpeechTimeoutMs = 8_000
+/// Recorded after the button is released, so the last syllable is not cut.
+let releaseTailMs = 300
+/// A shorter press is a tap by someone who doesn't know the button must be held.
+let minHoldMs = 500
 let frameMs = 30
 let frameSamples = audioSampleRate * frameMs / 1000
 
@@ -16,17 +18,16 @@ private let speechFactor = 3.0
 private let minSpeechRms = 250.0
 private let speechFramesToStart = 3
 private let paddingMs = 300
-private let minManualMs = 500
 
 enum Recording: Equatable {
-    case speech(wav: Data, durationMs: Int)
-    case noSpeech
+    /// `heardSpeech` is false when nothing stood out from the background: silence, or a very quiet voice.
+    case speech(wav: Data, durationMs: Int, heardSpeech: Bool)
+    case tooShort
 }
 
-enum GateEvent { case `continue`, stop, noSpeech }
-
 /// Energy-based voice activity detection over 30 ms frames. The noise floor follows the quietest
-/// recent frames; "speech" is a few consecutive frames well above it. Pure, so it is unit-tested.
+/// recent frames; "speech" is a few consecutive frames well above it. It only trims the silence around the speech:
+/// the button decides when a recording ends. Pure, so it is unit-tested.
 struct SpeechGate {
     private(set) var frames = 0
     private(set) var firstSpeechFrame = -1
@@ -36,7 +37,7 @@ struct SpeechGate {
 
     var heardSpeech: Bool { firstSpeechFrame >= 0 }
 
-    mutating func accept(_ rms: Double) -> GateEvent {
+    mutating func accept(_ rms: Double) {
         frames += 1
         if floor < 0 || rms < floor { floor = rms }
         let loud = rms > max(floor * speechFactor, minSpeechRms)
@@ -47,11 +48,6 @@ struct SpeechGate {
             if firstSpeechFrame < 0 { firstSpeechFrame = frames - speechFramesToStart }
             lastSpeechFrame = frames - 1
         }
-        let elapsedMs = frames * frameMs
-        if elapsedMs >= maxRecordingMs { return heardSpeech ? .stop : .noSpeech }
-        if !heardSpeech && elapsedMs >= noSpeechTimeoutMs { return .noSpeech }
-        if heardSpeech && (frames - 1 - lastSpeechFrame) * frameMs >= silenceToStopMs { return .stop }
-        return .continue
     }
 
     /// Sample range to keep: speech plus a little padding, or everything if speech was never detected.
@@ -63,11 +59,11 @@ struct SpeechGate {
         return start..<max(start, end)
     }
 
-    /// The turn's result once recording ends: trimmed speech as WAV, or `.noSpeech`.
+    /// The turn's result once recording ends: trimmed speech as WAV, or `.tooShort`.
     func recording(from samples: [Int16]) -> Recording {
-        if !heardSpeech && samples.count * 1000 / audioSampleRate < minManualMs { return .noSpeech }
+        if !heardSpeech && samples.count * 1000 / audioSampleRate < minHoldMs + releaseTailMs { return .tooShort }
         let kept = samples[keptRange(totalSamples: samples.count)]
-        return .speech(wav: wav(kept), durationMs: kept.count * 1000 / audioSampleRate)
+        return .speech(wav: wav(kept), durationMs: kept.count * 1000 / audioSampleRate, heardSpeech: heardSpeech)
     }
 }
 
@@ -103,7 +99,7 @@ struct MicrophoneError: LocalizedError {
 final class AudioRecorder {
     private var capture: Capture?
 
-    /// Asks for the microphone the first time (SPEC §7.1: on the first mic tap, never at launch).
+    /// Asks for the microphone the first time (SPEC §7.1: on the first mic press, never at launch).
     static func requestPermission() async -> Bool {
         switch AVAudioApplication.shared.recordPermission {
         case .granted: true
@@ -112,44 +108,38 @@ final class AudioRecorder {
         }
     }
 
-    /// Loudspeaker output for the voices, microphone input for the turns.
-    static func configureSession() {
+    /// Loudspeaker output for the voices, microphone input for the turns. Setting the category again takes 0.1 s on an
+    /// iPhone 17 Pro, and 0.6 s around speech, even with nothing to change: only when it isn't set yet.
+    nonisolated static func configureSession() {
         let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothHFP])
+        let options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothHFP]
+        if session.category != .playAndRecord || !session.categoryOptions.isSuperset(of: options) {
+            try? session.setCategory(.playAndRecord, mode: .default, options: options)
+            // Else the tick that says "speak now" is muted: the microphone is already open by then.
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+        }
         try? session.setActive(true)
     }
 
     static var outputVolume: Float { AVAudioSession.sharedInstance().outputVolume }
 
-    /// Tap-to-stop: ends the current recording and keeps what was said.
+    /// The button was released: ends the current recording a moment later and keeps what was said.
     func requestStop() {
-        capture?.finish()
+        guard let capture else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(releaseTailMs))
+            capture.finish()
+        }
     }
 
     func record(onLevel: @escaping @MainActor @Sendable (_ level: Float, _ elapsedMs: Int) -> Void) async throws -> Recording {
-        Self.configureSession()
-        let engine = AVAudioEngine()
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0,
-              let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(audioSampleRate),
-                                         channels: 1, interleaved: true),
-              let converter = AVAudioConverter(from: format, to: target)
-        else { throw MicrophoneError() }
-        let capture = Capture(converter: converter, target: target, onLevel: onLevel)
+        let capture = Capture(onLevel: onLevel)
         self.capture = capture
         defer {
-            input.removeTap(onBus: 0)
-            engine.stop()
+            capture.close()
             self.capture = nil
         }
-        capture.install(on: input, format: format)
-        engine.prepare()
-        do {
-            try engine.start()
-        } catch {
-            throw MicrophoneError()
-        }
+        capture.open()
         return try await withTaskCancellationHandler {
             try await capture.result()
         } onCancel: {
@@ -158,7 +148,8 @@ final class AudioRecorder {
     }
 }
 
-/// One recording session. `process` runs on the audio tap's thread; everything shared is behind the mutex.
+/// One recording session. The microphone is opened and closed on `queue`, because it takes a while and would freeze the
+/// screen; `process` runs on the audio tap's thread. Everything shared is behind the mutex.
 private final class Capture: @unchecked Sendable {
     private struct State {
         var gate = SpeechGate()
@@ -168,15 +159,49 @@ private final class Capture: @unchecked Sendable {
         var continuation: CheckedContinuation<Recording, Error>?
     }
 
-    private let converter: AVAudioConverter
-    private let target: AVAudioFormat
+    /// Shared by all recordings, so one is closed before the next one opens.
+    private static let queue = DispatchQueue(label: "microphone", qos: .userInteractive)
+
+    private let engine = AVAudioEngine()
+    /// Set in `open`, before the tap that uses it.
+    private var converter: AVAudioConverter?
     private let onLevel: @MainActor @Sendable (Float, Int) -> Void
     private let state = Mutex(State())
 
-    init(converter: AVAudioConverter, target: AVAudioFormat, onLevel: @escaping @MainActor @Sendable (Float, Int) -> Void) {
-        self.converter = converter
-        self.target = target
+    init(onLevel: @escaping @MainActor @Sendable (Float, Int) -> Void) {
         self.onLevel = onLevel
+    }
+
+    func open() {
+        Self.queue.async {
+            guard self.state.withLock({ $0.outcome == nil }) else { return } // Already released or cancelled.
+            do { try self.start() } catch { self.complete(.failure(MicrophoneError())) }
+        }
+    }
+
+    private func start() throws {
+        AudioRecorder.configureSession()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0,
+              let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(audioSampleRate),
+                                         channels: 1, interleaved: true),
+              let converter = AVAudioConverter(from: format, to: target)
+        else { throw MicrophoneError() }
+        self.converter = converter
+        input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
+            self.process(buffer)
+        }
+        engine.prepare()
+        try engine.start()
+    }
+
+    func close() {
+        Self.queue.async {
+            guard self.converter != nil else { return } // Never opened.
+            self.engine.inputNode.removeTap(onBus: 0)
+            self.engine.stop()
+        }
     }
 
     func result() async throws -> Recording {
@@ -193,11 +218,11 @@ private final class Capture: @unchecked Sendable {
         complete(.failure(CancellationError()))
     }
 
-    /// Ends the recording with what was heard so far (tap-to-stop or the VAD's decision).
-    func finish(noSpeech: Bool = false) {
+    /// Ends the recording with what was heard so far (button released, or the 30 s limit).
+    func finish() {
         let recording: Recording? = state.withLock { state in
             guard state.outcome == nil else { return nil }
-            return noSpeech ? .noSpeech : state.gate.recording(from: state.samples)
+            return state.gate.recording(from: state.samples)
         }
         if let recording { complete(.success(recording)) }
     }
@@ -213,26 +238,20 @@ private final class Capture: @unchecked Sendable {
         continuation?.resume(with: outcome)
     }
 
-    /// Installed from this nonisolated class so the tap block isn't main-actor isolated (it runs on an audio thread).
-    func install(on input: AVAudioInputNode, format: AVAudioFormat) {
-        input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in
-            self.process(buffer)
-        }
-    }
-
     func process(_ buffer: AVAudioPCMBuffer) {
         guard let samples = convert(buffer), !samples.isEmpty else { return }
-        var event = GateEvent.continue
+        var full = false
         var level: (Float, Int)?
         state.withLock { state in
             guard state.outcome == nil else { return }
             state.pending.append(contentsOf: samples)
-            while event == .continue, state.pending.count >= frameSamples {
+            while !full, state.pending.count >= frameSamples {
                 let frame = state.pending[..<frameSamples]
                 let room = audioSampleRate * maxRecordingMs / 1000 - state.samples.count
                 state.samples.append(contentsOf: frame.prefix(max(0, room)))
                 let value = rms(frame)
-                event = state.gate.accept(value)
+                state.gate.accept(value)
+                full = state.gate.frames * frameMs >= maxRecordingMs
                 level = (Float(min(1, value / 4000)), state.gate.frames * frameMs)
                 state.pending.removeFirst(frameSamples)
             }
@@ -241,15 +260,13 @@ private final class Capture: @unchecked Sendable {
             let onLevel = onLevel
             Task { @MainActor in onLevel(value, elapsed) }
         }
-        switch event {
-        case .continue: break
-        case .stop: finish()
-        case .noSpeech: finish(noSpeech: true)
-        }
+        if full { finish() }
     }
 
     /// Converts one tap buffer (hardware rate, Float32) to 16 kHz mono Int16. Runs only on the tap's thread.
     private func convert(_ buffer: AVAudioPCMBuffer) -> [Int16]? {
+        guard let converter else { return nil }
+        let target = converter.outputFormat
         let ratio = target.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return nil }

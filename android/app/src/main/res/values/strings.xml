@@ -43,7 +43,7 @@
     <string name="install">Instalar</string>
     <string name="raise_volume">Sube el volumen 🔊</string>
     <string name="ok">Vale</string>
-    <string name="conversation_empty">Toca un botón y habla. La traducción se dice en voz alta.</string>
+    <string name="conversation_empty">Mantén pulsado un botón mientras hablas. La traducción se dice en voz alta.</string>
     <string name="i_speak">HABLO YO</string>
     <string name="coworker_speaks">HABLA ÉL</string>
     <string name="write">Escribir</string>
@@ -53,7 +53,9 @@
     <string name="cancel">Cancelar</string>
     <string name="listening">Escuchando…</string>
     <string name="finish_sentence">Termina la frase…</string>
-    <string name="tap_to_finish">toca para terminar</string>
+    <string name="release_when_done">suelta al acabar</string>
+    <string name="hold_to_talk">mantén pulsado</string>
+    <string name="hold_to_talk_hint">Mantén pulsado para hablar</string>
     <string name="translating">Traduciendo…</string>
     <string name="translating_description">Traduciendo</string>
     <string name="speaking">Hablando…</string>
@@ -77,7 +79,8 @@
     <string name="ask_for_sentence">Pídele que diga una frase en su idioma</string>
     <string name="finish">Terminar</string>
     <string name="listen">Escuchar</string>
-    <string name="listening_tap_to_finish">Escuchando… toca para terminar</string>
+    <string name="listening_release_to_finish">Escuchando… suelta para terminar</string>
+    <string name="hold_while_speaking">Mantén pulsado mientras habla</string>
 
     <!-- Model download -->
     <string name="loading_model">Cargando el modelo…</string>

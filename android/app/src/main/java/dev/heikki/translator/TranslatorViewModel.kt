@@ -346,10 +346,10 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Turns ----
 
-    /** A tap on "Hablo yo" / "Habla él" (or the detection mic): start, stop, or barge in (§7.1, §8.2). */
-    fun onMic(side: Side, detecting: Boolean = false) {
+    /** "Hablo yo" / "Habla él" (or the detection mic) pressed: record while held, stop, or barge in (§7.1, §8.2). */
+    fun pressMic(side: Side, detecting: Boolean = false) {
         when (val activity = _state.value.activity) {
-            is Activity.Listening -> if (activity.side == side) recorder.requestStop()
+            is Activity.Listening -> Unit
             is Activity.Translating -> if (activity.side == side) stop()
             is Activity.Speaking -> {
                 // Barge-in: the other side answers right away; the same side's button just stops the voice.
@@ -362,10 +362,16 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun releaseMic(side: Side) {
+        if ((_state.value.activity as? Activity.Listening)?.side == side) recorder.requestStop()
+    }
+
+    /** A tap, or the permission was just asked: say that the button must be held. */
+    fun showHoldToTalk() = _state.update { it.copy(message = text(R.string.hold_to_talk_hint)) }
+
     private fun listen(side: Side, detecting: Boolean) {
         val s = _state.value
         if (s.modelStatus != ModelStatus.Ready || (s.coworker == null && !detecting)) return
-        refreshDevice()
         _state.update { it.copy(activity = Activity.Listening(side, detecting = detecting), hint = null, message = null) }
         turnJob = viewModelScope.launch {
             val recording = try {
@@ -383,8 +389,16 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             when (recording) {
-                Recording.NoSpeech -> _state.update { it.copy(activity = Activity.Idle, message = text(R.string.nothing_heard)) }
-                is Recording.Speech -> if (detecting) detect(recording.wav) else translateAudio(side, recording.wav)
+                Recording.TooShort -> {
+                    setActivity(Activity.Idle)
+                    showHoldToTalk()
+                }
+                is Recording.Speech -> when {
+                    !detecting -> translateAudio(side, recording.wav)
+                    recording.heardSpeech -> detect(recording.wav)
+                    // Detection always names a language, even for silence.
+                    else -> _state.update { it.copy(activity = Activity.Idle, message = text(R.string.nothing_heard)) }
+                }
             }
         }
     }
@@ -415,8 +429,8 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         val (source, target) = if (side == Side.Me) user to coworker else coworker to user
         lastRequest = Request.Audio(side, wav)
         val id = addTurn(Turn(nextTurnId++, side, source, target), Activity.Translating(side))
-        val contents = Contents.of(Content.Text(buildSpeechPrompt(source, target)), Content.AudioBytes(wav))
-        runTurn(id, SPEECH_SYSTEM_INSTRUCTION, contents) { raw, final ->
+        val prompt = buildSpeechPrompt(source, target)
+        runTurn(id, SPEECH_SYSTEM_INSTRUCTION, Contents.of(Content.Text(prompt), Content.AudioBytes(wav)), prompt) { raw, final ->
             val parsed = parseSpeechTranslation(raw, target, final)
             parsed.transcript to parsed.translation
         }
@@ -458,12 +472,13 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         id: Long,
         system: String,
         contents: Contents,
+        prompt: String = "",
         split: (raw: String, final: Boolean) -> Pair<String, String>,
     ) {
         var raw = ""
         try {
             raw = infer(system, contents) { partial ->
-                if (isNoSpeech(partial, final = false)) return@infer
+                if (isNoSpeech(partial, prompt, final = false)) return@infer
                 val (transcript, translation) = split(partial, false)
                 updateTurn(id) { it.copy(transcript = transcript, translation = translation) }
             }
@@ -491,7 +506,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
-        if (isNoSpeech(raw)) {
+        if (isNoSpeech(raw, prompt)) {
             _state.update { s ->
                 s.copy(turns = s.turns.filterNot { it.id == id }, activity = Activity.Idle, message = text(R.string.nothing_heard))
             }
@@ -607,7 +622,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private var refreshJob: Job? = null
 
-    /** On start, on resume and before each turn: installed voices and volume may have changed. A newer call replaces a running one. */
+    /** On start, on resume and before speaking: installed voices and volume may have changed. A newer call replaces a running one. */
     fun refreshDevice() {
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch { refreshDeviceNow() }
