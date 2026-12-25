@@ -12,6 +12,14 @@ jobs:
     runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
+      # LiteRT-LM's repository takes over 2 minutes to clone. Xcode only needs the files it checked out, not the clone.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/Translator-*/SourcePackages/artifacts
+            ~/Library/Developer/Xcode/DerivedData/Translator-*/SourcePackages/checkouts
+            ~/Library/Developer/Xcode/DerivedData/Translator-*/SourcePackages/workspace-state.json
+          key: swift-packages-${{ hashFiles('ios/Translator.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Check
         run: scripts/check.sh ios
         env:
