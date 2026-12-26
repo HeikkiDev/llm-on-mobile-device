@@ -369,6 +369,13 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { s -> s.copy(coworker = language, confirmLanguage = null, recents = recents.mapNotNull { Languages.byCode(it) }) }
     }
 
+    /** Takes [language] off the picker's "Recientes"; choosing it again puts it back. */
+    fun removeRecent(language: Language) {
+        val recents = _state.value.recents - language
+        prefs.edit().putString(PREF_RECENTS, Languages.encodeRecents(recents.map { it.code })).apply()
+        _state.update { it.copy(recents = recents) }
+    }
+
     fun openDetection() {
         if (!_state.value.canChangeLanguage) return
         if (_state.value.activity !is Activity.Idle) stopSpeaking()

@@ -750,7 +750,7 @@ private struct LanguagePicker: View {
                     Section("Parecidos") { ForEach(relatedOthers) { row($0) } }
                 }
                 if browsing && !recents.isEmpty {
-                    Section("Recientes") { ForEach(recents) { row($0) } }
+                    Section("Recientes") { ForEach(recents) { recentRow($0) } }
                 }
                 if browsing {
                     Section("Todos") { ForEach(results) { row($0) } }
@@ -775,6 +775,21 @@ private struct LanguagePicker: View {
         }
     }
 
+    /// The language in use can't be removed, so its row keeps the checkmark where the others have the ✕.
+    private func recentRow(_ language: Language) -> some View {
+        HStack {
+            row(language)
+            if language != model.coworker {
+                Button { withAnimation { model.removeRecent(language) } } label: {
+                    Image(systemName: "xmark").foregroundStyle(Color.secondary).frame(width: 44, height: 44).contentShape(.rect)
+                }
+                .accessibilityLabel(String(localized: "Quitar \(language.uiName) de recientes", bundle: .ui))
+            }
+        }
+        // Without a style of their own, a tap anywhere in a list row presses every button in it.
+        .buttonStyle(.borderless)
+    }
+
     private func row(_ language: Language) -> some View {
         let selected = language == model.coworker
         let voiceless = model.voiceless.contains(language.code)
@@ -788,6 +803,7 @@ private struct LanguagePicker: View {
                 if selected { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }
             .frame(minHeight: 44)
+            .contentShape(.rect)
         }
         .tint(.primary)
         .accessibilityLabel(language.uiName + (voiceless ? String(localized: ", sin voz", bundle: .ui) : ""))

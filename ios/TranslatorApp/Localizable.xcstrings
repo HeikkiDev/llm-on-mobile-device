@@ -647,6 +647,16 @@
         }
       }
     },
+    "Quitar %@ de recientes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@ from recent"
+          }
+        }
+      }
+    },
     "Pídele que diga una frase en su idioma" : {
       "localizations" : {
         "en" : {

@@ -196,6 +196,7 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
                 viewModel.setCoworker(it)
                 picker = null
             },
+            onRemoveRecent = viewModel::removeRecent,
             onDismiss = { picker = null },
         )
     }
@@ -762,7 +763,13 @@ private fun DetectionSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (Language) -> Unit, onDismiss: () -> Unit) {
+private fun LanguageSheet(
+    state: UiState,
+    related: List<Language>,
+    onSelect: (Language) -> Unit,
+    onRemoveRecent: (Language) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val english = booleanResource(R.bool.english_ui)
@@ -786,11 +793,12 @@ private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (La
         )
         LazyColumn {
             @Composable
-            fun Row(language: Language) = LanguageRow(
+            fun Row(language: Language, onRemove: ((Language) -> Unit)? = null) = LanguageRow(
                 language,
                 selected = language == state.coworker,
                 voiceless = language.code in state.voiceless,
                 onSelect = onSelect,
+                onRemove = onRemove,
             )
             if (query.isBlank()) {
                 val relatedOthers = related.filter { it != own }
@@ -801,7 +809,7 @@ private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (La
                 }
                 if (recentOthers.isNotEmpty()) {
                     item { Section(stringResource(R.string.section_recent)) }
-                    items(recentOthers, key = { "rec-" + it.code }) { Row(it) }
+                    items(recentOthers, key = { "rec-" + it.code }) { Row(it, onRemoveRecent) }
                 }
                 item { Section(stringResource(R.string.section_all)) }
             }
@@ -829,15 +837,29 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun LanguageRow(language: Language, selected: Boolean, voiceless: Boolean, onSelect: (Language) -> Unit) {
+private fun LanguageRow(
+    language: Language,
+    selected: Boolean,
+    voiceless: Boolean,
+    onSelect: (Language) -> Unit,
+    onRemove: ((Language) -> Unit)?,
+) {
     val name = language.uiName()
     val description = name + if (voiceless) stringResource(R.string.no_voice_suffix) else ""
     ListItem(
         headlineContent = { Text(language.nativeName, style = MaterialTheme.typography.titleLarge) },
         supportingContent = { Text(name + if (voiceless) "  🔇" else "") },
-        trailingContent = if (selected) {
-            { Icon(AppIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
-        } else null,
+        trailingContent = when {
+            selected -> { { Icon(AppIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) } }
+            onRemove != null -> {
+                {
+                    IconButton(onClick = { onRemove(language) }) {
+                        Icon(AppIcons.Close, contentDescription = stringResource(R.string.remove_recent, name))
+                    }
+                }
+            }
+            else -> null
+        },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier
             .selectable(selected = selected, role = Role.RadioButton) { onSelect(language) }
