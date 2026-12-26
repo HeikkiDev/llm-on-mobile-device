@@ -76,8 +76,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -294,7 +292,7 @@ private fun ConversationContent(
 ) {
     val coworker = state.coworker ?: return
     val context = LocalContext.current
-    var writing by remember { mutableStateOf(false) }
+    var writing by rememberSaveable { mutableStateOf(false) }
     var confirmNew by rememberSaveable { mutableStateOf(false) }
     var shown by remember { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
@@ -667,25 +665,22 @@ private fun ShowFullScreen(text: String, onClose: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WritingSheet(onTranslate: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
     val tooLong = text.length > MAX_INPUT_CHARS
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.write), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            // The field's internal editing state must also stay out of saved instance state.
-            CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.write_field_label)) },
-                    minLines = 3,
-                    maxLines = 5,
-                    isError = tooLong,
-                    shape = MaterialTheme.shapes.large,
-                    supportingText = { Text("${text.length} / $MAX_INPUT_CHARS") },
-                )
-            }
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.write_field_label)) },
+                minLines = 3,
+                maxLines = 5,
+                isError = tooLong,
+                shape = MaterialTheme.shapes.large,
+                supportingText = { Text("${text.length} / $MAX_INPUT_CHARS") },
+            )
             Button(
                 onClick = { onTranslate(text) },
                 enabled = text.isNotBlank() && !tooLong,
@@ -768,7 +763,7 @@ private fun DetectionSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LanguageSheet(state: UiState, related: List<Language>, onSelect: (Language) -> Unit, onDismiss: () -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val english = booleanResource(R.bool.english_ui)
     val results = remember(query, english) { Languages.search(query, english) }

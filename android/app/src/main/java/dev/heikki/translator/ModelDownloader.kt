@@ -44,18 +44,10 @@ fun responseAction(code: Int): ResponseAction = when (code) {
 }
 
 /** A complete `.part` (stopped while verifying) only needs verification, which works offline. */
-fun needsNetwork(downloadedBytes: Long): Boolean = downloadedBytes != MODEL_SIZE_BYTES
-
-/** An oversized partial is discarded. It cannot count toward free space or bypass cellular consent. */
-fun usablePartial(length: Long): Long = if (length in 0..MODEL_SIZE_BYTES) length else 0
-
-/** Only append the exact suffix requested. Never contaminate a good partial with unrelated bytes. */
-fun validSuffix(header: String?, offset: Long): Boolean =
-    offset in 0 until MODEL_SIZE_BYTES &&
-        header?.trim().equals("bytes $offset-${MODEL_SIZE_BYTES - 1}/$MODEL_SIZE_BYTES", ignoreCase = true)
+fun needsNetwork(downloadedBytes: Long): Boolean = downloadedBytes < MODEL_SIZE_BYTES
 
 fun requiredFreeBytes(downloadedBytes: Long): Long =
-    MODEL_SIZE_BYTES - usablePartial(downloadedBytes) + FREE_SPACE_MARGIN_BYTES
+    MODEL_SIZE_BYTES - downloadedBytes + FREE_SPACE_MARGIN_BYTES
 
 fun httpError(code: Int): DownloadException = when (code) {
     403, 404, 410, 429, in 500..599 -> DownloadException(R.string.server_unavailable, code)
@@ -78,8 +70,6 @@ suspend fun copyChunks(input: InputStream, output: OutputStream, start: Long, on
             throw DownloadException(R.string.no_connection)
         }
         if (read < 0) break
-        // Signal overflow without writing any bytes past the pinned size.
-        if (read > MODEL_SIZE_BYTES - done) return MODEL_SIZE_BYTES + 1
         try {
             output.write(buffer, 0, read)
         } catch (e: IOException) {
@@ -113,59 +103,44 @@ class ModelDownloader(dir: File) {
 
     fun isModelValid(): Boolean = modelFile.length() == MODEL_SIZE_BYTES
 
-    fun partialBytes(): Long = usablePartial(partFile.length())
+    fun partialBytes(): Long = partFile.length()
 
     fun deleteModel() {
         modelFile.delete()
     }
 
     suspend fun download(onProgress: (Long) -> Unit, onVerifying: () -> Unit) = withContext(Dispatchers.IO) {
-        if (partFile.length() > MODEL_SIZE_BYTES && !partFile.delete()) {
-            throw DownloadException(R.string.storage_error)
-        }
+        if (partFile.length() > MODEL_SIZE_BYTES) partFile.delete()
         var done = partFile.length()
 
+        val needed = requiredFreeBytes(done)
+        if (partFile.parentFile!!.usableSpace < needed) {
+            throw DownloadException(R.string.not_enough_space, formatGb(needed))
+        }
+
         if (done < MODEL_SIZE_BYTES) {
-            val needed = requiredFreeBytes(done)
-            if (partFile.parentFile!!.usableSpace < needed) {
-                throw DownloadException(R.string.not_enough_space, formatGb(needed))
-            }
             val connection = URL(MODEL_URL).openConnection() as HttpURLConnection
             try {
                 connection.instanceFollowRedirects = true
-                connection.useCaches = false
-                connection.setRequestProperty("Accept-Encoding", "identity")
                 connection.connectTimeout = TIMEOUT_MS
                 connection.readTimeout = TIMEOUT_MS
                 if (done > 0) connection.setRequestProperty("Range", "bytes=$done-")
 
                 val code = connection.responseCode
                 val append = when (responseAction(code)) {
-                    ResponseAction.Append -> {
-                        if (!validSuffix(connection.getHeaderField("Content-Range"), done)) {
-                            throw DownloadException(R.string.download_corrupted)
-                        }
-                        true
-                    }
+                    ResponseAction.Append -> true
                     ResponseAction.Restart -> false
                     ResponseAction.Fail -> throw httpError(code)
                 }
                 if (!append) done = 0
 
-                if (connection.contentLengthLong > MODEL_SIZE_BYTES - done) {
-                    throw DownloadException(R.string.download_corrupted)
-                }
-                val received = connection.inputStream.use { input ->
+                connection.inputStream.use { input ->
                     val output = try {
                         FileOutputStream(partFile, append)
                     } catch (e: IOException) {
                         throw DownloadException(R.string.storage_error)
                     }
                     output.use { copyChunks(input, it, done, onProgress) }
-                }
-                if (received > MODEL_SIZE_BYTES) {
-                    partFile.delete()
-                    throw DownloadException(R.string.download_corrupted)
                 }
             } catch (e: IOException) {
                 throw DownloadException(R.string.no_connection)

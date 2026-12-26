@@ -659,9 +659,9 @@ final class TranslatorModel {
     }
 
     private func speak(_ turn: Turn) {
-        guard UIApplication.shared.applicationState == .active else { activity = .idle; return }
+        guard UIApplication.shared.applicationState != .background else { activity = .idle; return }
         cancelStandIn()
-        refreshVolume()
+        refreshDevice()
         // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
         let rate: Float = turn.side == .coworker ? 1.0 : coworkerSpeechRate
         // Speaking from now on, also while the voice is looked up, so every way to stop the voice works meanwhile.
@@ -724,6 +724,7 @@ final class TranslatorModel {
         confirmLanguage = nil
     }
 
+    /// "Vale" on the low volume notice: not shown again until the volume has been fine once.
     @ObservationIgnored private var volumeDismissed = false
 
     func dismissLowVolume() {
@@ -731,16 +732,12 @@ final class TranslatorModel {
         lowVolumeNotice = false
     }
 
-    private func refreshVolume() {
+    /// On launch, on returning to the app and before speaking: installed voices and volume may have changed.
+    func refreshDevice() {
+        AudioRecorder.configureSession()
         let low = AudioRecorder.outputVolume < lowVolume
         if !low { volumeDismissed = false }
         lowVolumeNotice = low && !volumeDismissed
-    }
-
-    /// Check all languages on activation. Playback still looks up the requested voice each time.
-    func refreshDevice() {
-        AudioRecorder.configureSession()
-        refreshVolume()
         speaker.refreshVoiceless { [weak self] in self?.voiceless = $0 }
     }
 

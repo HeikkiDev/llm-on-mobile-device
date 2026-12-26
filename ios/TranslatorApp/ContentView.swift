@@ -6,20 +6,6 @@ import UIKit
 var aboutText: String { String(localized: "Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono. Si falla la traducción, se conserva en memoria para reintentar hasta la siguiente traducción o hasta borrar la conversación.", bundle: .ui) }
 private var installVoicesHint: String { String(localized: "Las voces se instalan en Ajustes › Accesibilidad › Contenido leído › Voces.", bundle: .ui) }
 
-/// Sheets and full-screen presentations get their own snapshot cover.
-private struct PrivateWhenInactive: ViewModifier {
-    @Environment(\.scenePhase) private var phase
-
-    func body(content: Content) -> some View {
-        content.overlay {
-            if phase != .active {
-                Color(.systemBackground).ignoresSafeArea()
-            }
-        }
-        .accessibilityHidden(phase != .active)
-    }
-}
-
 struct ContentView: View {
     @Environment(TranslatorModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -258,13 +244,11 @@ private struct ConversationView: View {
             .safeAreaInset(edge: .top) { header(coworker).disabled(!model.canChangeLanguage) }
             .safeAreaInset(edge: .bottom) { controls(wideLayout: wideLayout) }
         }
-        .modifier(PrivateWhenInactive())
         .sheet(isPresented: $writing) {
             WritingSheet { text in
                 model.translateText(text)
                 writing = false
             }
-            .modifier(PrivateWhenInactive())
         }
         .alert("¿Empezar una conversación nueva?", isPresented: $confirmNew) {
             Button("Nueva", role: .destructive) { model.newConversation() }
@@ -272,11 +256,11 @@ private struct ConversationView: View {
         } message: {
             Text("Se borra lo que hay en la pantalla.")
         }
-        .fullScreenCover(item: $shown) { ShowFullScreen(text: $0.text).modifier(PrivateWhenInactive()) }
+        .fullScreenCover(item: $shown) { ShowFullScreen(text: $0.text) }
         .modifier(Haptics(listening: { if case .listening = model.activity { true } else { false } }()))
         .onChange(of: model.turns.last?.done) { _, done in
             // Announce once when finished, not per streamed token.
-            if UIApplication.shared.applicationState == .active, done == true, let last = model.turns.last, last.error == nil {
+            if UIApplication.shared.applicationState != .background, done == true, let last = model.turns.last, last.error == nil {
                 AccessibilityNotification.Announcement(last.translation).post()
             }
         }
@@ -686,7 +670,7 @@ private struct WritingSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cerrar") { dismiss() } }
             }
         }
-        .presentationDetents([.large])
+        .presentationDetents([.medium, .large])
     }
 }
 

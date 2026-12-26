@@ -83,8 +83,7 @@ func wav(_ samples: ArraySlice<Int16>, sampleRate: Int = audioSampleRate) -> Dat
     out.append(contentsOf: Array("fmt ".utf8)); int32(16); int16(1); int16(1)
     int32(sampleRate); int32(sampleRate * 2); int16(2); int16(16)
     out.append(contentsOf: Array("data".utf8)); int32(dataBytes)
-    // All supported iOS targets are little-endian. Append the trimmed PCM in one copy.
-    samples.withUnsafeBytes { out.append(contentsOf: $0) }
+    for sample in samples { withUnsafeBytes(of: sample.littleEndian) { out.append(contentsOf: $0) } }
     return out
 }
 
@@ -140,12 +139,6 @@ final class AudioRecorder {
             capture.close()
             self.capture = nil
         }
-        // An interrupted input route may stop delivering frames before the sample cap is reached.
-        let deadline = Task {
-            try await Task.sleep(for: .milliseconds(maxRecordingMs))
-            capture.finish()
-        }
-        defer { deadline.cancel() }
         capture.open()
         return try await withTaskCancellationHandler {
             try await capture.result()
@@ -246,28 +239,22 @@ private final class Capture: @unchecked Sendable {
     }
 
     func process(_ buffer: AVAudioPCMBuffer) {
-        guard let samples = convert(buffer) else {
-            complete(.failure(MicrophoneError()))
-            return
-        }
-        guard !samples.isEmpty else { return }
+        guard let samples = convert(buffer), !samples.isEmpty else { return }
         var full = false
         var level: (Float, Int)?
         state.withLock { state in
             guard state.outcome == nil else { return }
             state.pending.append(contentsOf: samples)
-            var consumed = 0
-            while !full, state.pending.count - consumed >= frameSamples {
-                let frame = state.pending[consumed..<(consumed + frameSamples)]
+            while !full, state.pending.count >= frameSamples {
+                let frame = state.pending[..<frameSamples]
                 let room = audioSampleRate * maxRecordingMs / 1000 - state.samples.count
                 state.samples.append(contentsOf: frame.prefix(max(0, room)))
                 let value = rms(frame)
                 state.gate.accept(value)
                 full = state.gate.frames * frameMs >= maxRecordingMs
                 level = (Float(min(1, value / 4000)), state.gate.frames * frameMs)
-                consumed += frameSamples
+                state.pending.removeFirst(frameSamples)
             }
-            state.pending.removeFirst(consumed)
         }
         if case let (value, elapsed)? = level {
             let onLevel = onLevel

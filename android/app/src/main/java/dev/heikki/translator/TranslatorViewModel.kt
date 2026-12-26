@@ -631,7 +631,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun speak(turn: Turn) {
         if (!onScreen) return setActivity(Activity.Idle)
-        refreshVolume()
+        refreshDevice()
         // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
         val rate = if (turn.side == Side.Coworker) 1.0f else COWORKER_SPEECH_RATE
         val started = speaker.speak(turn.translation, turn.target, rate) {
@@ -662,6 +662,7 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun messageShown() = _state.update { it.copy(message = null) }
 
+    /** "OK" on the low volume notice: not shown again until the volume has been fine once. */
     private var volumeDismissed = false
 
     fun dismissLowVolume() {
@@ -671,25 +672,22 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
 
     private var refreshJob: Job? = null
 
-    /** Refresh the voice inventory when TTS starts or the user returns from Settings, not on every turn. */
+    /** On start, on resume and before speaking: installed voices and volume may have changed. A newer call replaces a running one. */
     fun refreshDevice() {
-        refreshVolume()
         refreshJob?.cancel()
-        refreshJob = viewModelScope.launch {
-            speaker.reloadVoices()
-            val missing = Languages.all.filterNot { speaker.hasOfflineVoice(it) }
-            val voiceless = missing.map { it.code }.toSet()
-            val installable = missing.filter { speaker.canInstallVoice(it) }.map { it.code }.toSet()
-            _state.update { it.copy(voiceless = voiceless, voiceEngine = speaker.engine, installableVoices = installable) }
-        }
+        refreshJob = viewModelScope.launch { refreshDeviceNow() }
     }
 
-    private fun refreshVolume() {
+    private suspend fun refreshDeviceNow() {
+        speaker.reloadVoices()
+        val voicelessLanguages = Languages.all.filterNot { speaker.hasOfflineVoice(it) }
+        val voiceless = voicelessLanguages.map { it.code }.toSet()
+        val installable = voicelessLanguages.filter { speaker.canInstallVoice(it) }.map { it.code }.toSet()
         val audio = getApplication<Application>().getSystemService(AudioManager::class.java)
         val volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
             audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         if (volume >= LOW_VOLUME) volumeDismissed = false
-        _state.update { it.copy(lowVolume = !volumeDismissed && volume < LOW_VOLUME) }
+        _state.update { it.copy(voiceless = voiceless, voiceEngine = speaker.engine, installableVoices = installable, lowVolume = volume < LOW_VOLUME && !volumeDismissed) }
     }
 
     /** Frees ~2 GB under memory pressure; the next turn reloads the engine lazily. */

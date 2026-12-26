@@ -82,10 +82,9 @@ class Speaker(context: Context, private val onReady: () -> Unit) {
     fun speak(text: String, language: Language, rate: Float, onDone: () -> Unit): Boolean {
         val voice = offlineVoice(language) ?: return false
         stop()
-        // Voice packs can disappear since the last scan. Never speak using a previous/default voice.
-        if (tts.setVoice(voice) != TextToSpeech.SUCCESS) return false
         current++
         this.onDone = onDone
+        tts.voice = voice
         tts.setSpeechRate(rate)
         val params = Bundle().apply {
             putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS, "false")
@@ -127,21 +126,8 @@ internal fun preferredEngine(context: Context): String? {
  */
 internal fun <T> bestVoice(language: Language, voices: List<T>, localeOf: (T) -> Locale, qualityOf: (T) -> Int): T? {
     val wanted = Locale.forLanguageTag(language.voiceLocale ?: return null)
-    // Avoid allocating two filtered lists per language while refreshing the whole picker.
-    var best: T? = null
-    var exact = false
-    var quality = Int.MIN_VALUE
-    for (voice in voices) {
-        val locale = localeOf(voice)
-        if (locale.language != wanted.language) continue
-        val regionMatches = locale.country == wanted.country
-        if (!regionMatches && (exact || wanted.language == "pa")) continue
-        val score = qualityOf(voice)
-        if (best == null || regionMatches != exact || score > quality) {
-            best = voice
-            exact = regionMatches
-            quality = score
-        }
-    }
-    return best
+    val sameLanguage = voices.filter { localeOf(it).language == wanted.language }
+    val sameCountry = sameLanguage.filter { localeOf(it).country == wanted.country }
+    return (if (wanted.language == "pa") sameCountry else sameCountry.ifEmpty { sameLanguage })
+        .maxByOrNull(qualityOf)
 }

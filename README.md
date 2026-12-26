@@ -8,7 +8,7 @@ A minimalist **on-device voice translator** for Android and iOS, for two people 
 
 - Two big buttons ("Hablo yo" / "Habla él"): speak, and the phone translates and reads the translation aloud. Speech recognition and translation run on the phone with Gemma 4 E2B's audio encoder; the other person's language is detected automatically and remembered between uses. The UI is in Spanish, or in English when the phone is set to English.
 - Internet is used **once**, on first launch, to download the model (~2.6 GB) from Hugging Face. After that the app is fully offline (works in airplane mode).
-- No analytics, telemetry or any other network call. The app processes audio in memory on the phone.
+- No analytics, telemetry or any other network call. Audio is processed on the phone and never written to disk.
 - Extra permission: microphone (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`), asked on the first mic press.
 - Install the Spanish voice (and the other person's, e.g. Urdu) once, on Wi-Fi: Android *Settings → Accessibility → Text-to-speech output → Speech Services by Google → Install voice data*; iOS *Settings → Accessibility → Spoken Content → Voices*. On Android the app's **Instalar** button opens the same screen (Google's engine is used whenever it is installed, even if the phone's default engine is another). Google offers **Urdu (Pakistan)** (~61 MB) and **Sindhi (India)**, which also reads Arabic-script Sindhi; there is no Pashto or Pakistani Punjabi voice, so Pakistani Punjabi is read by the Urdu voice (same script, Urdu accent). iOS has no Urdu voice: on iPhone, Urdu is spoken by the Hindi voice, from a second translation made only for it, while the screen shows the Urdu text. Languages without an offline voice are shown in large text instead.
 
@@ -51,11 +51,9 @@ The model is downloaded by the app at runtime and is **never** committed to this
 2. Tap **Download** and keep the app open. On mobile data it asks first. Cancelled or interrupted downloads resume where they stopped.
 3. The file is checked (size and SHA-256), loaded, and the translator appears. Later launches go straight to the translator, fully offline.
 
-App networking is confined to the model download (`ModelDownloader.kt` / `ModelDownloader.swift`). The app saves language preferences and recent language codes. It keeps the conversation in memory. If a translation fails, Retry can use that turn’s input until the next translation or **New**. Retry is available only for the original language pair. **New** clears the conversation and the retry input.
+The only network request the apps ever make is that download (`ModelDownloader.kt` / `ModelDownloader.swift`). Your text and audio are never sent anywhere and are not stored: the conversation lives in memory, and only the languages you used are remembered. If the last sentence could not be translated, its audio or text is kept in memory for **Retry** until the next sentence or **New**.
 
-The selected keyboard handles typed text and the speech engine receives text for playback. Use a trusted offline keyboard and speech engine for sensitive conversations. The app requests installed offline voices. Leaving the app stops active playback and discards a recording still in progress. A translation already running can finish when you return.
-
-If the model fails to load, try **Retry** first. This reopens the existing file offline. Deleting the model requires another download.
+If the model fails to load, tap **Retry** first: it opens the same file again, offline. Deleting it means downloading 2.6 GB again.
 
 ## Build and run
 
