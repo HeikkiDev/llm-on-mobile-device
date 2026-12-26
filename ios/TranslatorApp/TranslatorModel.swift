@@ -358,6 +358,12 @@ final class TranslatorModel {
         recents = codes.compactMap { Languages.byCode($0) }
     }
 
+    /// Takes `language` off the picker's "Recientes"; choosing it again puts it back.
+    func removeRecent(_ language: Language) {
+        recents.removeAll { $0 == language }
+        UserDefaults.standard.set(Languages.encodeRecents(recents.map(\.code)), forKey: recentsKey)
+    }
+
     func openDetection() {
         guard canChangeLanguage else { return }
         if activity != .idle { stopSpeaking() }

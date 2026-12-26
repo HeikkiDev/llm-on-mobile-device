@@ -23,6 +23,7 @@
     <string name="search_language">Buscar idioma</string>
     <string name="section_related">Parecidos</string>
     <string name="section_recent">Recientes</string>
+    <string name="remove_recent">Quitar %1$s de recientes</string>
     <string name="section_all">Todos</string>
     <string name="no_language_found">No hay ningún idioma con ese nombre</string>
     <string name="install_voices_hint">🔇 = sin voz en este teléfono. Instalar voces</string>

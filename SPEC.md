@@ -501,6 +501,7 @@ Triggered from the "Choose language" state or the 🎤? button next to the langu
 ### 8.4 Language picker
 - Bottom sheet / sheet with a search field, matching **Spanish name, English name, native name or code**, accent-insensitive.
 - Sections: **Parecidos** (only when opened from "Cambiar" after a detection: languages often confused with the detected one, from `Languages.related`), **Recientes** (last 5 used, most recent first) then **Todos** (alphabetical by Spanish name).
+- Each language in **Recientes** has a ✕ that takes it off that list, without asking (it stays in **Todos**, and choosing it again puts it back). The one in use shows its ✓ instead and can't be removed.
 - Each row: native name (large, own script) + Spanish name + 🔇 if no offline voice on this device.
 - Selecting a language saves it and closes the sheet.
 

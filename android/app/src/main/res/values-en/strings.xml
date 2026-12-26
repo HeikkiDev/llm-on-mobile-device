@@ -20,6 +20,7 @@
     <string name="search_language">Search language</string>
     <string name="section_related">Similar</string>
     <string name="section_recent">Recent</string>
+    <string name="remove_recent">Remove %1$s from recent</string>
     <string name="section_all">All</string>
     <string name="no_language_found">No language with that name</string>
     <string name="install_voices_hint">🔇 = no voice on this phone. Install voices</string>
