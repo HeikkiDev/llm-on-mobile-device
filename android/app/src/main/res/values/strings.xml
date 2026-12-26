@@ -6,7 +6,7 @@
     <bool name="english_ui">false</bool>
 
     <string name="low_ram_warning">Este modelo está recomendado para móviles con 8 GB de RAM o más.</string>
-    <string name="about">Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono y se borra al instante.</string>
+    <string name="about">Funciona con Gemma 4 E2B de Google (licencia Apache-2.0), dentro de este móvil. El audio se procesa en el teléfono. Si falla la traducción, se conserva en memoria para reintentar hasta la siguiente traducción o hasta borrar la conversación.</string>
 
     <!-- Top bar and language -->
     <string name="detect_language">Detectar idioma</string>

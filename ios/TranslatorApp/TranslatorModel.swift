@@ -52,6 +52,12 @@ struct Turn: Identifiable, Equatable {
     var typed = false
     /// What the stand-in voice says (`Languages.standIn`), kept for "Repetir".
     var spoken: String?
+
+    /// Never replay a different turn's input or translate it in a different direction.
+    func canRetry(retryID: Int?, user: Language, coworker: Language?) -> Bool {
+        guard id == retryID, error != nil else { return false }
+        return side == .me ? source == user && target == coworker : source == coworker && target == user
+    }
 }
 
 /// What the app is doing right now; only one turn at a time (SPEC §8.2).
@@ -92,9 +98,18 @@ final class TranslatorModel {
             UIApplication.shared.isIdleTimerDisabled = busy
         }
     }
-    private(set) var coworker: Language?
+    private var savedCoworker: Language?
+    var coworker: Language? { savedCoworker == Languages.user ? nil : savedCoworker }
+
+    var canChangeLanguage: Bool {
+        switch activity {
+        case .idle, .speaking: true
+        default: false
+        }
+    }
     private(set) var recents: [Language] = []
     private(set) var turns: [Turn] = []
+    private(set) var retryID: Int?
     private(set) var activity: Activity = .idle
     /// The side whose button pulses: it is their turn to speak.
     private(set) var hint: Side?
@@ -135,7 +150,7 @@ final class TranslatorModel {
 
     init() {
         let defaults = UserDefaults.standard
-        coworker = Languages.byCode(defaults.string(forKey: coworkerKey))
+        savedCoworker = Languages.byCode(defaults.string(forKey: coworkerKey))
         recents = Languages.decodeRecents(defaults.string(forKey: recentsKey)).compactMap { Languages.byCode($0) }
         if downloader.isModelValid() { load() } else { showMissing() }
     }
@@ -179,6 +194,11 @@ final class TranslatorModel {
 
     /// Pauses the download; the next `download()` resumes it.
     func cancelDownload() { downloader.cancel() }
+
+    func retryLoad() {
+        guard case .error(_, true) = status else { return }
+        load()
+    }
 
     func deleteModelAndDownloadAgain() {
         engine = nil
@@ -236,6 +256,9 @@ final class TranslatorModel {
     /// `Engine.initialize()` can't be interrupted; nothing else is sent to the GPU after it.
     func enteredBackground() {
         wentToBackground = true
+        micHeld = false
+        if case .listening = activity { turnTask?.cancel() }
+        stopSpeaking()
         // Not counted from now on: iOS or the user may close the app here, which says nothing about the GPU.
         if let gpuAttempt { UserDefaults.standard.set(gpuAttempt.failures, forKey: gpuAttempt.key) }
         cancelDownload()
@@ -330,18 +353,23 @@ final class TranslatorModel {
         let codes = Languages.pushRecent(recents.map(\.code), language.code)
         UserDefaults.standard.set(language.code, forKey: coworkerKey)
         UserDefaults.standard.set(Languages.encodeRecents(codes), forKey: recentsKey)
-        coworker = language
+        savedCoworker = language
+        confirmLanguage = nil
         recents = codes.compactMap { Languages.byCode($0) }
     }
 
     func openDetection() {
+        guard canChangeLanguage else { return }
         if activity != .idle { stopSpeaking() }
         detectSheet = .ask
         confirmLanguage = nil
     }
 
     func closeDetection() {
-        if case .listening(_, _, _, true) = activity { turnTask?.cancel() }
+        if case .listening(_, _, _, true) = activity {
+            micHeld = false
+            turnTask?.cancel()
+        }
         detectSheet = nil
     }
 
@@ -390,7 +418,7 @@ final class TranslatorModel {
                 return
             }
             // Released before the microphone opened: a tap, or the permission was just asked.
-            guard micHeld else {
+            guard micHeld, !Task.isCancelled else {
                 activity = .idle
                 message = holdToTalk
                 return
@@ -409,6 +437,7 @@ final class TranslatorModel {
                 message = error.localizedDescription
                 return
             }
+            guard !Task.isCancelled else { activity = .idle; return }
             switch recording {
             case .tooShort:
                 activity = .idle
@@ -447,10 +476,9 @@ final class TranslatorModel {
         guard let coworker else { activity = .idle; return }
         let user = Languages.user
         let (source, target) = side == .me ? (user, coworker) : (coworker, user)
-        lastRequest = .audio(side, wav)
         let id = addTurn(Turn(id: nextId(), side: side, source: source, target: target), activity: .translating(side))
         let prompt = buildSpeechPrompt(source: source, target: target)
-        await runTurn(id, system: speechSystemInstruction, message: Message(of: .text(prompt), .audioData(wav)), prompt: prompt) { raw, isFinal in
+        await runTurn(id, request: .audio(side, wav), system: speechSystemInstruction, message: Message(of: .text(prompt), .audioData(wav)), prompt: prompt) { raw, isFinal in
             let parsed = parseSpeechTranslation(raw, target: target, isFinal: isFinal)
             return (parsed.transcript, parsed.translation)
         }
@@ -462,31 +490,40 @@ final class TranslatorModel {
         guard let coworker, status == .ready, !text.isEmpty, text.count <= maxInputChars else { return }
         if activity != .idle { stopSpeaking() }
         guard activity == .idle else { return }
-        lastRequest = .text(text)
         let user = Languages.user
         let id = addTurn(
             Turn(id: nextId(), side: .me, source: user, target: coworker, transcript: text, typed: true),
             activity: .translating(.me)
         )
         turnTask = Task {
-            await runTurn(id, system: buildTextSystemInstruction(source: user, target: coworker), message: Message(text)) { raw, _ in
+            await runTurn(id, request: .text(text), system: buildTextSystemInstruction(source: user, target: coworker), message: Message(text)) { raw, _ in
                 (text, cleanTranslation(raw, target: coworker, source: text))
             }
         }
     }
 
     func retry(_ turnId: Int) {
-        guard activity == .idle, let request = lastRequest else { return }
+        guard activity == .idle, let turn = turns.last, turn.id == turnId,
+              turn.canRetry(retryID: retryID, user: Languages.user, coworker: coworker),
+              let request = lastRequest else { return }
         turns.removeAll { $0.id == turnId }
         switch request {
-        case .audio(let side, let wav): turnTask = Task { await translateAudio(side, wav) }
+        case .audio(let side, let wav):
+            activity = .translating(side)
+            turnTask = Task { await translateAudio(side, wav) }
         case .text(let text): translateText(text)
         }
     }
 
     /// Streams one inference into turn `id`; `split` maps the raw output to (transcript, translation).
-    private func runTurn(_ id: Int, system: String, message: Message, prompt: String = "",
+    private func runTurn(_ id: Int, request: Request, system: String, message: Message, prompt: String = "",
                          split: (_ raw: String, _ isFinal: Bool) -> (String, String)) async {
+        func fail(_ reason: String) {
+            lastRequest = request
+            retryID = id
+            updateTurn(id) { $0.done = true; $0.translation = ""; $0.error = reason }
+            activity = .idle
+        }
         let raw: String
         do {
             raw = try await infer(system: system, message: message) { partial in
@@ -495,12 +532,10 @@ final class TranslatorModel {
                 updateTurn(id) { $0.transcript = transcript; $0.translation = translation }
             }
         } catch is Runaway {
-            updateTurn(id) { $0.done = true; $0.translation = ""; $0.error = notUnderstood }
-            activity = .idle
+            fail(notUnderstood)
             return
         } catch {
-            updateTurn(id) { $0.done = true; $0.error = String(localized: "No se ha podido traducir.", bundle: .ui) }
-            activity = .idle
+            fail(String(localized: "No se ha podido traducir.", bundle: .ui))
             return
         }
         if stopRequested {
@@ -524,8 +559,8 @@ final class TranslatorModel {
         }
         let (transcript, translation) = split(raw, true)
         if translation.isEmpty {
-            updateTurn(id) { $0.done = true; $0.transcript = transcript; $0.error = notUnderstood }
-            activity = .idle
+            updateTurn(id) { $0.transcript = transcript }
+            fail(notUnderstood)
             return
         }
         updateTurn(id) { $0.done = true; $0.transcript = transcript; $0.translation = translation }
@@ -624,6 +659,7 @@ final class TranslatorModel {
     }
 
     private func speak(_ turn: Turn) {
+        guard UIApplication.shared.applicationState != .background else { activity = .idle; return }
         cancelStandIn()
         refreshDevice()
         // The user hears the coworker's words at normal speed; the coworker hears a slower voice.
@@ -682,17 +718,26 @@ final class TranslatorModel {
         guard !isBusy else { return }
         stopSpeaking()
         lastRequest = nil
+        retryID = nil
         turns = []
         hint = nil
         confirmLanguage = nil
     }
 
-    func dismissLowVolume() { lowVolumeNotice = false }
+    /// "Vale" on the low volume notice: not shown again until the volume has been fine once.
+    @ObservationIgnored private var volumeDismissed = false
+
+    func dismissLowVolume() {
+        volumeDismissed = true
+        lowVolumeNotice = false
+    }
 
     /// On launch, on returning to the app and before speaking: installed voices and volume may have changed.
     func refreshDevice() {
         AudioRecorder.configureSession()
-        lowVolumeNotice = AudioRecorder.outputVolume < lowVolume
+        let low = AudioRecorder.outputVolume < lowVolume
+        if !low { volumeDismissed = false }
+        lowVolumeNotice = low && !volumeDismissed
         speaker.refreshVoiceless { [weak self] in self?.voiceless = $0 }
     }
 
@@ -702,6 +747,8 @@ final class TranslatorModel {
     }
 
     private func addTurn(_ turn: Turn, activity: Activity) -> Int {
+        lastRequest = nil
+        retryID = nil
         turns.append(turn)
         self.activity = activity
         hint = nil
@@ -709,7 +756,7 @@ final class TranslatorModel {
     }
 
     private func updateTurn(_ id: Int, _ change: (inout Turn) -> Void) {
-        guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
+        guard let index = turns.lastIndex(where: { $0.id == id }) else { return }
         change(&turns[index])
     }
 }

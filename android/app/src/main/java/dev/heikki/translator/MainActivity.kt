@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Voices may have been installed and the volume changed while away.
+        viewModel.refreshLanguage()
         viewModel.refreshDevice()
     }
 

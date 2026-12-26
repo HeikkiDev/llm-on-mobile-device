@@ -126,7 +126,10 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
     }
     // RECORD_AUDIO is requested on the first mic press, never at launch (SPEC §7.1).
     val mic: (Side, Boolean) -> Unit = { side, detecting ->
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        val current = viewModel.state.value
+        if (!current.activity.startsRecording(side, current.speakingSide, detecting) ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ) {
             viewModel.pressMic(side, detecting)
         } else {
             permission.launch(Manifest.permission.RECORD_AUDIO)
@@ -145,7 +148,7 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
                 title = {
                     val coworker = state.coworker
                     if (conversation && coworker != null) {
-                        LanguageChip(coworker, voiceless = coworker.code in state.voiceless) { picker = emptyList() }
+                        LanguageChip(coworker, voiceless = coworker.code in state.voiceless, enabled = state.canChangeLanguage) { picker = emptyList() }
                     } else {
                         Text(stringResource(R.string.app_name))
                     }
@@ -154,12 +157,14 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
                     val english = booleanResource(R.bool.english_ui)
                     val switchLanguage = stringResource(R.string.switch_ui_language)
                     TextButton(
+                        enabled = state.canChangeLanguage,
                         onClick = { (context as? android.app.Activity)?.let { UiLanguage.set(it, english = !english) } },
                         modifier = Modifier.semantics { contentDescription = switchLanguage },
                     ) { Text(stringResource(R.string.switch_ui_language_short), fontWeight = FontWeight.Bold) }
                     if (conversation) {
                         val detect = stringResource(R.string.detect_language)
                         IconButton(
+                            enabled = state.canChangeLanguage,
                             onClick = viewModel::openDetection,
                             modifier = Modifier.semantics { contentDescription = detect },
                         ) { Text("🎤?", style = MaterialTheme.typography.titleMedium) }
@@ -228,9 +233,10 @@ fun TranslatorScreen(viewModel: TranslatorViewModel = viewModel()) {
 }
 
 @Composable
-private fun LanguageChip(language: Language, voiceless: Boolean, onClick: () -> Unit) {
+private fun LanguageChip(language: Language, voiceless: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val description = stringResource(R.string.coworker_chip_description, language.uiName())
     InputChip(
+        enabled = enabled,
         selected = false,
         onClick = onClick,
         label = {
@@ -312,6 +318,7 @@ private fun ConversationContent(
                                 viewModel.confirmDetected()
                                 onChange(Languages.related(detected))
                             },
+                            enabled = state.canChangeLanguage,
                             modifier = Modifier.heightIn(min = 56.dp),
                         ) { Text(stringResource(R.string.change)) }
                     }
@@ -329,6 +336,7 @@ private fun ConversationContent(
         if (state.lowVolume) {
             Notice(stringResource(R.string.raise_volume), stringResource(R.string.ok), viewModel::dismissLowVolume)
         }
+        val user = Languages.user(booleanResource(R.bool.english_ui))
         LazyColumn(
             state = list,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -356,7 +364,10 @@ private fun ConversationContent(
                     onRepeat = { viewModel.repeat(turn.id) },
                     onStopSpeaking = viewModel::stopSpeaking,
                     onShow = { shown = turn.translation },
-                    onRetry = { viewModel.retry(turn.id) },
+                    onRetry = if (turn.canRetry(state.retryId, user, coworker)) {
+                        { viewModel.retry(turn.id) }
+                    } else null,
+                    retryEnabled = state.activity is Activity.Idle,
                 )
             }
         }
@@ -453,7 +464,7 @@ private fun Notice(text: String, action: String, onAction: () -> Unit) {
 @Composable
 private fun MicButton(side: Side, label: String, state: UiState, modifier: Modifier, onPress: () -> Unit, onRelease: () -> Unit) {
     val activity = state.activity
-    val speakingSide = (activity as? Activity.Speaking)?.let { a -> state.turns.firstOrNull { it.id == a.turnId }?.side }
+    val speakingSide = state.speakingSide
     val listening = activity is Activity.Listening && activity.side == side && !activity.detecting
     val translating = activity is Activity.Translating && activity.side == side
     val speaking = speakingSide == side
@@ -564,7 +575,8 @@ private fun Bubble(
     onRepeat: () -> Unit,
     onStopSpeaking: () -> Unit,
     onShow: () -> Unit,
-    onRetry: () -> Unit,
+    onRetry: (() -> Unit)?,
+    retryEnabled: Boolean,
 ) {
     val mine = turn.side == Side.Me
     val translatingLabel = stringResource(R.string.translating_description)
@@ -601,7 +613,11 @@ private fun Bubble(
                 }
                 turn.error?.let { error ->
                     Text(error, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
-                    FilledTonalButton(onClick = onRetry, enabled = canAct, modifier = Modifier.heightIn(min = 56.dp)) { Text(stringResource(R.string.retry)) }
+                    if (onRetry != null) {
+                        FilledTonalButton(onClick = onRetry, enabled = retryEnabled, modifier = Modifier.heightIn(min = 56.dp)) {
+                            Text(stringResource(R.string.retry))
+                        }
+                    }
                 }
                 if (turn.done && turn.error == null && turn.translation.isNotEmpty()) {
                     if (voiceless) {
@@ -652,7 +668,7 @@ private fun WritingSheet(onTranslate: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val tooLong = text.length > MAX_INPUT_CHARS
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.write), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             OutlinedTextField(
                 value = text,
@@ -660,6 +676,7 @@ private fun WritingSheet(onTranslate: (String) -> Unit, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.write_field_label)) },
                 minLines = 3,
+                maxLines = 5,
                 isError = tooLong,
                 shape = MaterialTheme.shapes.large,
                 supportingText = { Text("${text.length} / $MAX_INPUT_CHARS") },
@@ -892,7 +909,10 @@ private fun DownloadContent(state: UiState, viewModel: TranslatorViewModel) {
             is ModelStatus.Error -> {
                 Text(status.message, color = MaterialTheme.colorScheme.error)
                 if (status.loadFailed) {
-                    Button(onClick = viewModel::deleteModelAndDownloadAgain, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = viewModel::retryLoad, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)) {
+                        Text(stringResource(R.string.retry))
+                    }
+                    OutlinedButton(onClick = viewModel::deleteModelAndDownloadAgain, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.delete_and_download))
                     }
                 } else {
