@@ -741,10 +741,15 @@ final class TranslatorModel {
     /// On launch, on returning to the app and before speaking: installed voices and volume may have changed.
     func refreshDevice() {
         AudioRecorder.configureSession()
+        refreshVolume()
+        speaker.refreshVoiceless { [weak self] in self?.voiceless = $0 }
+    }
+
+    /// Also while the low volume notice is on screen, so that raising the volume takes it away.
+    func refreshVolume() {
         let low = AudioRecorder.outputVolume < lowVolume
         if !low { volumeDismissed = false }
         lowVolumeNotice = low && !volumeDismissed
-        speaker.refreshVoiceless { [weak self] in self?.voiceless = $0 }
     }
 
     private func nextId() -> Int {

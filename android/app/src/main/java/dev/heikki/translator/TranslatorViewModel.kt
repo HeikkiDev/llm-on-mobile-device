@@ -686,15 +686,21 @@ class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refreshDeviceNow() {
+        refreshVolume() // first: reading the voices can take seconds
         speaker.reloadVoices()
         val voicelessLanguages = Languages.all.filterNot { speaker.hasOfflineVoice(it) }
         val voiceless = voicelessLanguages.map { it.code }.toSet()
         val installable = voicelessLanguages.filter { speaker.canInstallVoice(it) }.map { it.code }.toSet()
+        _state.update { it.copy(voiceless = voiceless, voiceEngine = speaker.engine, installableVoices = installable) }
+    }
+
+    /** Also while the low volume notice is on screen, so that raising the volume takes it away. */
+    fun refreshVolume() {
         val audio = getApplication<Application>().getSystemService(AudioManager::class.java)
         val volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
             audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         if (volume >= LOW_VOLUME) volumeDismissed = false
-        _state.update { it.copy(voiceless = voiceless, voiceEngine = speaker.engine, installableVoices = installable, lowVolume = volume < LOW_VOLUME && !volumeDismissed) }
+        _state.update { it.copy(lowVolume = volume < LOW_VOLUME && !volumeDismissed) }
     }
 
     /** Frees ~2 GB under memory pressure; the next turn reloads the engine lazily. */

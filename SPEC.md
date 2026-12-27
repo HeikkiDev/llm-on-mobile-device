@@ -434,7 +434,7 @@ The result is always a user bubble ("Yo ⌨") and is spoken in the coworker's la
 - When the engine lists an offline voice for the coworker's language that is not downloaded yet, show "Falta la voz de <idioma> en el teléfono. · Instalar" (Android).
 - Missing Spanish voice: on Android, offer "Instalar voz española" → `TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA` (system settings; the system downloads it, not this app). The README tells the owner to install the Spanish and Urdu voices once, on Wi-Fi.
 - Haptics: light tick on record start, double tick on stop. Android `View.performHapticFeedback` (no `VIBRATE` permission); iOS `.sensoryFeedback`.
-- If media volume < 40 %, show a dismissible chip "Sube el volumen 🔊", not shown again after "Vale" until the volume has been fine once (Android `AudioManager.getStreamVolume`; iOS `AVAudioSession.outputVolume`).
+- If media volume < 40 %, show a dismissible chip "Sube el volumen 🔊", not shown again after "Vale" until the volume has been fine once. While it is on screen the volume is read every half second, so raising it takes the chip away (Android `AudioManager.getStreamVolume`; iOS `AVAudioSession.outputVolume`).
 
 ## 8. UX (Material 3 Expressive on Android, Liquid Glass on iOS)
 
