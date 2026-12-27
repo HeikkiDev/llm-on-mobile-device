@@ -105,7 +105,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 
@@ -336,6 +339,16 @@ private fun ConversationContent(
         }
         if (state.lowVolume) {
             Notice(stringResource(R.string.raise_volume), stringResource(R.string.ok), viewModel::dismissLowVolume)
+            // Polled, only while in use: Android has no public callback for the volume.
+            val lifecycle = LocalLifecycleOwner.current
+            LaunchedEffect(lifecycle) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    while (true) {
+                        delay(500)
+                        viewModel.refreshVolume()
+                    }
+                }
+            }
         }
         val user = Languages.user(booleanResource(R.bool.english_ui))
         LazyColumn(

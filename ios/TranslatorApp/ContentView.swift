@@ -221,6 +221,13 @@ private struct ConversationView: View {
                         }
                         if model.lowVolumeNotice {
                             Notice(text: String(localized: "Sube el volumen 🔊", bundle: .ui), action: String(localized: "Vale", bundle: .ui)) { model.dismissLowVolume() }
+                                // Polled: observing `outputVolume` gave no changes on the simulator (iOS 27).
+                                .task {
+                                    while !Task.isCancelled {
+                                        try? await Task.sleep(for: .milliseconds(500))
+                                        model.refreshVolume()
+                                    }
+                                }
                         }
                         if model.turns.isEmpty {
                             Text("Mantén pulsado un botón mientras hablas. La traducción se dice en voz alta.")
