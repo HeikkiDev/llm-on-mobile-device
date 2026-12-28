@@ -66,10 +66,10 @@ Source of truth: the model card of [`litert-community/gemma-4-E2B-it-litert-lm`]
 | Model | **Gemma 4 E2B instruction-tuned** (2.3B effective params, 5.1B with embeddings). Smallest Gemma 4 model; LiteRT-LM supports E2B and E4B. It is also the default model recommended by the Android litert-lm skill and the one used by the official LiteRT-LM iOS sample. |
 | Hugging Face repo | [`litert-community/gemma-4-E2B-it-litert-lm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) |
 | File to use | **`gemma-4-E2B-it.litertlm`** (Gemma 4 mobile quantization: mix of 2/4/8-bit weights) |
-| Size | **2,588,147,712 bytes (~2.41 GiB / ~2.59 GB)**; the card rounds it to "2.58 GB" / 2583 MB |
-| SHA-256 | `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` |
-| Pinned revision | last change to the file: commit `6e5c4f1e395deb959c494953478fa5cec4b8008f` (2026-05-04). **Download URL used by the apps:** `https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm` |
-| License | **Apache-2.0**. The repo is **not gated** (no login, token or terms acceptance needed). Still: **never commit the model file to git** (2.6 GB). |
+| Size | **2,481,831,936 bytes (~2.31 GiB / ~2.48 GB)**; the card still gives the older file's 2.58 GB |
+| SHA-256 | `3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415` |
+| Pinned revision | last change to the file: commit `ee5aff3ceb300961612fa38b314dd4ff8dfabea0` (2026-12-14, needs LiteRT-LM ≥ 0.19.0). **Download URL used by the apps:** `https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/ee5aff3ceb300961612fa38b314dd4ff8dfabea0/gemma-4-E2B-it.litertlm` |
+| License | **Apache-2.0**. The repo is **not gated** (no login, token or terms acceptance needed). Still: **never commit the model file to git** (2.5 GB). |
 | Backends | **CPU and GPU** (both benchmarked on the card and listed in the skill). For the text model, both apps use the **GPU** and fall back to the **CPU** by themselves (§4.3). The audio encoder always runs on the CPU. |
 | Context | Up to 32K tokens in LiteRT-LM per the card; this app caps the KV cache with `maxNumTokens = 4096` to bound memory. |
 
@@ -84,11 +84,23 @@ Do **not** use the other files in that repo: `gemma-4-E2B-it-gpu.litertlm` (not 
 | iPhone 17 Pro | CPU | 25.0 | 1.9 s | 607 MB |
 | iPhone 17 Pro | GPU | 56.5 | 0.3 s | 1450 MB |
 
-Main weights (~0.8 GB) stay in memory; the 1.12 GB of embedding parameters are memory-mapped. The audio encoder adds memory while loaded (§6.2). **Minimum RAM:** neither the card nor the LiteRT-LM docs state one. Google's AI Edge Gallery allowlist sets `minDeviceMemoryInGb: 8` for this exact file on Android → treat **8 GB RAM as the recommended minimum**; on smaller devices show a non-blocking warning (§4.5) instead of refusing to run. iOS: no official minimum; verify on the test device (§5.1).
+Main weights (~0.8 GB) stay in memory; the 1.12 GB of embedding parameters are memory-mapped. The audio encoder adds memory while loaded (§6.2). **Minimum RAM:** neither the card nor the LiteRT-LM docs state one. Google's AI Edge Gallery allowlist sets `minDeviceMemoryInGb: 8` for this model on Android → treat **8 GB RAM as the recommended minimum**; on smaller devices show a non-blocking warning (§4.5) instead of refusing to run. iOS: no official minimum; verify on the test device (§5.1).
 
 **Android note from the card:** on supported Android devices Gemma 4 is also available through Android AICore as Gemini Nano, which the card calls the recommended path for production. Out of scope here (this project ships its own `.litertlm` via LiteRT-LM by design).
 
-**Model updates:** the file was re-uploaded on 2026-05-04 (MTP drafter + vision encoder update; per the repo discussions, older runtimes then failed with "The Vision Encoder model must have exactly one signature", fixed by `litertlm-android` 0.11.0). Our pinned runtime (0.21.0) is far newer. Because the apps download from the **pinned commit**, a future upstream re-upload does not affect them; moving to a new upload means updating URL + size + SHA-256 together (§2.1).
+**Model updates:** because the apps download from the **pinned commit**, an upstream re-upload does not affect them. Moving to a new upload means changing revision, local name, size and SHA-256 together (§2.1), and every phone downloads the model again.
+
+**Why the 2026-12-14 file** (`ee5aff3`, before: `6e5c4f1` of 2026-05-04, 2,588,147,712 bytes). Upstream lists: a fix for wrong digits on the GPU with float16 ([#3913](https://github.com/google-ai-edge/LiteRT-LM/issues/3913)), a new streaming audio encoder, the latest chat template and 96 MiB less. Compared on 2026-12-28 on a Mac M1 with LiteRT-LM 0.21.0, this app's prompts and the same synthetic recordings (108 speech turns, half of them with added noise; greedy, thinking off):
+
+| | May | December |
+|---|---|---|
+| Turns with the key data right, GPU / CPU | 69 / 65 of 108 | 74 / 72 of 108 |
+| Language detected, GPU / CPU | 32 / 33 of 42 | 32 / 30 of 42 |
+| Clips without speech recognized, GPU / CPU | 11 / 12 of 12 | 12 / 12 of 12 |
+| Lines with numbers copied exactly (1,341-token prompt), GPU / CPU | 31 / 60 of 60 | 60 / 60 of 60 |
+| Speech turn, median total, GPU / CPU | 1.4 / 3.6 s | 1.2 / 3.6 s |
+
+The voice difference is small and may partly be chance. Another heavy job was running on the Mac, so the times only serve to compare the two files. Our prompts are about 170 tokens, so the GPU fix matters little for one turn. Both files get typed numbers wrong about as often when they are written as words ("ochenta y cinco": about 14 of 32 wrong into Urdu and Arabic) and right as digits ("85": 32 of 32). Not compared: real voices, the iPhone, any Android GPU. The other measurements in this document were made with the May file.
 
 **Fallback (only if the owner decides; §13):** the closest verified smaller LiteRT-LM files are `litert-community/Gemma3-1B-IT` → `gemma3-1b-it-int4.litertlm` (584,417,280 bytes) or `litert-community/gemma-3-270m-it` → `gemma3-270m-it-q8.litertlm` (304,005,120 bytes). Both are Gemma 3 (gated, Gemma Terms of Use; no native system role; **no audio encoder**), so voice input would stop working; switching would need a rethink. Keep file name, URL, size and SHA-256 in **one constants block per platform**.
 
@@ -96,36 +108,37 @@ Main weights (~0.8 GB) stay in memory; the 1.12 GB of embedding parameters are m
 
 The app downloads the model itself on first use, straight from Hugging Face, and stores it in app-private storage. Nothing is bundled in the APK / `.app`.
 
-Verified on 2026-10-26 with anonymous requests (no token, no cookies):
-- `GET <pinned URL>` → **HTTP 302** to a **signed, expiring** CDN URL (`*.cdn.hf.co`, `Expires=…`). Response headers on the 302 include `x-repo-commit: 6e5c4f1e395deb959c494953478fa5cec4b8008f`, `x-linked-size: 2588147712`, `x-linked-etag: "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"` (= the SHA-256) and `accept-ranges: bytes`.
-- The CDN honours **HTTP Range**: `Range: bytes=100-199` → **206** with `content-range: bytes 100-199/2588147712`. So resume works.
+Verified on 2026-10-26, and the headers again on 2026-12-28 for this revision, with anonymous requests (no token, no cookies):
+- `GET <pinned URL>` → **HTTP 302** to a **signed, expiring** CDN URL (`*.cdn.hf.co`, `Expires=…`). Response headers on the 302 include `x-repo-commit: ee5aff3ceb300961612fa38b314dd4ff8dfabea0`, `x-linked-size: 2481831936`, `x-linked-etag: "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"` (= the SHA-256) and `accept-ranges: bytes`.
+- The CDN honours **HTTP Range**: `Range: bytes=100-199` → **206** with `content-range: bytes 100-199/2481831936`. So resume works.
 - No authentication is needed (the repo is not gated).
 - Consequence: **always request the pinned `huggingface.co/.../resolve/<commit>/...` URL** and let the HTTP client follow the redirect. Never store or reuse the CDN URL (it expires); on every resume, start again from the pinned URL.
 
 Constants (one place per platform, e.g. top of the downloader file):
 ```
-MODEL_FILE       = "gemma-4-E2B-it.litertlm"
-MODEL_URL        = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm"
-MODEL_SIZE_BYTES = 2588147712
-MODEL_SHA256     = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
+MODEL_FILE       = "gemma-4-E2B-it-ee5aff3.litertlm"   // local name: carries the revision
+MODEL_URL        = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/ee5aff3ceb300961612fa38b314dd4ff8dfabea0/gemma-4-E2B-it.litertlm"
+MODEL_SIZE_BYTES = 2481831936
+MODEL_SHA256     = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
 VERIFY_SHA256    = true   // one streaming hash after download; set false if it proves too slow on the test phone
 ```
 
 Download rules (both platforms):
-1. **Where:** Android `context.filesDir/gemma-4-E2B-it.litertlm` (the litert-lm skill's **Path B**, "download at runtime into `filesDir`"; never `assets/`, never the APK). iOS `Application Support/gemma-4-E2B-it.litertlm`, with `isExcludedFromBackup = true`.
+1. **Where:** Android `context.filesDir/gemma-4-E2B-it-ee5aff3.litertlm` (the litert-lm skill's **Path B**, "download at runtime into `filesDir`"; never `assets/`, never the APK). iOS `Application Support/gemma-4-E2B-it-ee5aff3.litertlm`, with `isExcludedFromBackup = true`.
 2. **Model valid ⇔** the final file exists and its length `== MODEL_SIZE_BYTES`. On launch, check only the size (instant) and go straight to the app. The SHA-256 is computed **once**, right after a download, never on every launch.
-3. **Free space before starting:** the file is written once (no import copy), so the need is `MODEL_SIZE_BYTES − bytesAlreadyDownloaded + 200 MB` margin, i.e. **≈ 2.8 GB free for a fresh download**. If not available, show "Libera unos X GB" and don't start.
-4. **Cellular warning:** if the current network is metered/cellular (or "expensive" on iOS), show a dialog warning about the 2.6 GB download with *download anyway* / *wait for Wi-Fi*. No warning on Wi-Fi.
-5. **Progress:** determinate progress bar + "1,2 GB de 2,6 GB". Throttle UI updates (e.g. every 1 % or 500 ms).
+3. **Free space before starting:** the file is written once (no import copy), so the need is `MODEL_SIZE_BYTES − bytesAlreadyDownloaded + 200 MB` margin, i.e. **≈ 2.7 GB free for a fresh download**. If not available, show "Libera unos X GB" and don't start.
+4. **Cellular warning:** if the current network is metered/cellular (or "expensive" on iOS), show a dialog warning about the 2.5 GB download with *download anyway* / *wait for Wi-Fi*. No warning on Wi-Fi.
+5. **Progress:** determinate progress bar + "1,2 GB de 2,5 GB". Throttle UI updates (e.g. every 1 % or 500 ms).
 6. **Resume:** an interrupted download (no network, app killed, cancel) keeps its partial data and resumes from where it stopped on the next tap (Android: `.part` file + `Range`; iOS: resume data, falling back to restart).
 7. **Completion:** verify size (and SHA-256 if enabled), then **atomically** move the temp file to the final name, then load the engine. On size/hash mismatch delete the temp file and show a "download corrupted, try again" error.
 8. **Retry / cancel:** a *Cancel* button during download (keeps partial data), a *Retry* button on error. No automatic retry loops beyond the client's own redirect handling.
 9. **Errors to surface in plain words:** no connection, HTTP error (show the code; 403/404/410/429/5xx → "model server unavailable, try later"), not enough space, corrupted file.
-10. **No other network code anywhere.** All networking lives in a single downloader file per platform (§10).
+10. **Changing the model:** the local name, the `.part`, the iOS resume data and the engine caches all carry the revision. On launch the app deletes the model files and caches of any other version (~3.5 GB) before offering the download (on iOS also what a paused download left in `tmp`), so an old partial download is never continued with the new file. Until the new model is downloaded the app can't translate.
+11. **No other network code anywhere.** All networking lives in a single downloader file per platform (§10).
 
-**Backgrounding (decision: foreground-only download with resume).** A 2.6 GB download takes minutes. The download runs while the app is open, the screen is kept awake during it (Android `View.keepScreenOn`; iOS `UIApplication.shared.isIdleTimerDisabled = true`), and the UI says to keep the app open. If the user leaves and the OS stops the app, the next launch shows the paused download with a *Resume* button. This is a one-time event, so we deliberately do **not** add a foreground service / WorkManager on Android or a background `URLSession` on iOS. Revisit only if on-device testing shows the foreground approach is unusable (§13).
+**Backgrounding (decision: foreground-only download with resume).** A 2.5 GB download takes minutes. The download runs while the app is open, the screen is kept awake during it (Android `View.keepScreenOn`; iOS `UIApplication.shared.isIdleTimerDisabled = true`), and the UI says to keep the app open. If the user leaves and the OS stops the app, the next launch shows the paused download with a *Resume* button. This is a one-time event, so we deliberately do **not** add a foreground service / WorkManager on Android or a background `URLSession` on iOS. Revisit only if on-device testing shows the foreground approach is unusable (§13).
 
-**Developer shortcut (Android only, optional):** to avoid re-downloading 2.6 GB while iterating, the README may document copying a locally downloaded file with `adb` (§4.4). The app needs no code for this: it simply finds a valid file in `filesDir` and skips the download screen. No file-picker import.
+**Developer shortcut (Android only, optional):** to avoid re-downloading 2.5 GB while iterating, the README may document copying a locally downloaded file with `adb` (§4.4). The app needs no code for this: it simply finds a valid file in `filesDir` and skips the download screen. No file-picker import.
 
 ## 3. Repository layout and app identity (keep it this small)
 
@@ -228,7 +241,7 @@ If `1.5.0-beta02` causes problems, fall back to the BOM's `1.4.0` and keep only 
 - `<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>` (Android 11+ package visibility, required to bind the system TTS engine). Not a permission.
 - `android:usesCleartextTraffic="false"` (HTTPS only).
 - GPU inference needs exactly the two `uses-native-library` entries from the skill inside `<application>` (`libvndksupport.so`, `libOpenCL.so`, `android:required="false"`). They are not permissions, and phones without them still install the app and use the CPU.
-- `android:allowBackup="false"` (the 2.6 GB model must not go into Auto Backup).
+- `android:allowBackup="false"` (the 2.5 GB model must not go into Auto Backup).
 
 ### 4.3 Engine usage (align with the skill)
 
@@ -239,7 +252,7 @@ Use the skill's pattern (Steps 4, 5, 7):
   - some GPUs answer with random words and no error ([LiteRT-LM#2611](https://github.com/google-ai-edge/LiteRT-LM/issues/2611), [#3879](https://github.com/google-ai-edge/LiteRT-LM/issues/3879));
   - a GPU driver can kill the whole process. So each attempt is counted in the preferences before it starts and cleared only when it works. **After 2 failed attempts in a row** the app goes straight to the CPU, until it is updated (Android: `lastUpdateTime`; iOS: build number). An attempt under way stops counting when the app leaves the screen, because the user or the system may close it there; on Android it counts again on return. On iOS an attempt cut short by the background is also made again on return.
 - **Digits on the iPhone 17 Pro:** 15 sentences with quantities, times and dates, plus all of them as one text, into English and Urdu, on GPU and CPU: the GPU corrupted no digit. Both backends once turned "piso 11" into "first floor", and the CPU once wrote 10029 for 1029, so such mistakes also come from the model itself.
-- **Open risk on the workers' Pixel 10a** (Tensor G4, Mali-G715): on that chip people report Gemma 4 E2B changing or repeating digits on the GPU with no error, while the CPU is right ([LiteRT-LM#2202](https://github.com/google-ai-edge/LiteRT-LM/issues/2202), seen up to 0.13.1, not checked on 0.21.0). The self-test can't catch it. **Check digits, 40+ turns and memory on a real Pixel 10a before releasing.** A likely cause is low precision (float16) at long contexts; Google fixed it in the model files uploaded on 2026-12-14, not in the runtime ([#3913](https://github.com/google-ai-edge/LiteRT-LM/issues/3913)), and this app still pins the older file. If the check fails: load the CPU engine only on Android, or move to the newer file.
+- **Open risk on the workers' Pixel 10a** (Tensor G4, Mali-G715): on that chip people report Gemma 4 E2B changing or repeating digits on the GPU with no error, while the CPU is right ([LiteRT-LM#2202](https://github.com/google-ai-edge/LiteRT-LM/issues/2202), seen up to 0.13.1, not checked on 0.21.0). The self-test can't catch it. **Check digits, 40+ turns and memory on a real Pixel 10a before releasing.** A likely cause is low precision (float16) at long contexts; Google fixed it in the model file this app now uses, not in the runtime ([#3913](https://github.com/google-ai-edge/LiteRT-LM/issues/3913)). Not checked on that chip. If the check fails: load the CPU engine only on Android.
 - **iOS in the background:** Apple does not allow GPU work there. On leaving the app, the running translation or self-test is cancelled; on return the engine is loaded again and the same turn starts over by itself. `Engine.initialize()` can't be interrupted, but the self-test does not start until the app is back. On the CPU nothing is cancelled.
 - **Stop while the engine loads** (after a memory release, on both platforms): the turn ends as soon as the engine is loaded, without translating.
 - **Not covered:** a GPU that changes digits, or one that works in the self-test and fails later. That turn shows its error in the bubble, like any other failed inference.
@@ -266,8 +279,8 @@ Plain `java.net.HttpURLConnection` on `Dispatchers.IO`, launched from `viewModel
 **Developer shortcut (optional, skill Path A):**
 ```
 adb push gemma-4-E2B-it.litertlm /data/local/tmp/model.litertlm
-adb shell run-as dev.heikki.translator cp /data/local/tmp/model.litertlm files/gemma-4-E2B-it.litertlm
-adb shell rm /data/local/tmp/model.litertlm   # free 2.6 GB
+adb shell run-as dev.heikki.translator cp /data/local/tmp/model.litertlm files/gemma-4-E2B-it-ee5aff3.litertlm
+adb shell rm /data/local/tmp/model.litertlm   # free 2.5 GB
 ```
 
 ### 4.5 Errors and low memory
@@ -326,8 +339,8 @@ Foreground `URLSession` (default configuration, delegate for progress) — no ba
 1. Free space: `volumeAvailableCapacityForImportantUsage` on Application Support ≥ `MODEL_SIZE_BYTES + 200 MB`, else error.
 2. Cellular: first attempt with `allowsExpensiveNetworkAccess = false`. If it fails with `networkUnavailableReason == .expensive`, show the cellular dialog; on consent retry with `allowsExpensiveNetworkAccess = true`.
 3. `session.downloadTask(with: MODEL_URL)` (follows the 302), or `downloadTask(withResumeData:)` if resume data is saved. Progress throttled, published via the `@Observable` model.
-4. Cancel → `task.cancel(byProducingResumeData:)`; on failure read `NSURLSessionDownloadTaskResumeData` from the error. Save resume data to `Caches/model.resume`. If resuming fails, delete the resume data and restart from the pinned URL.
-5. In `didFinishDownloadingTo`: check size, **move** it to `Application Support/gemma-4-E2B-it.litertlm.part`; if `VERIFY_SHA256`, hash with CryptoKit `SHA256` in 1 MB chunks off the main actor; then move to the final name, set `isExcludedFromBackup = true`, load the engine.
+4. Cancel → `task.cancel(byProducingResumeData:)`; on failure read `NSURLSessionDownloadTaskResumeData` from the error. Save resume data to `Caches/<MODEL_FILE>.resume`. If resuming fails, delete the resume data and restart from the pinned URL.
+5. In `didFinishDownloadingTo`: check size, **move** it to `Application Support/gemma-4-E2B-it-ee5aff3.litertlm.part`; if `VERIFY_SHA256`, hash with CryptoKit `SHA256` in 1 MB chunks off the main actor; then move to the final name, set `isExcludedFromBackup = true`, load the engine.
 6. `isIdleTimerDisabled = true` while downloading/verifying.
 
 ## 6. Model usage and prompts
@@ -443,7 +456,7 @@ Theming: Android `MaterialExpressiveTheme(motionScheme = MotionScheme.expressive
 **Color = who speaks, the same on both platforms:** blue for the user (`#0088FF`, dark `#0091FF`), orange for the coworker (`#FF8D28`, dark `#FF9230`), on the mic buttons, the bubbles (faint) and the language detection mic. White text and icons on the buttons. Not the wallpaper's colors: someone who changes phone must recognize the buttons without thinking.
 
 ### 8.1 States of the single screen
-1. **Download** — shown whenever no valid model file exists; skipped entirely when it does. Spanish copy: the app needs to download a language model once (2.6 GB), then works without internet; Wi-Fi recommended; ~2.8 GB free; "Descargado de Hugging Face". Primary button to download (or resume, with bytes so far); while downloading a progress bar (Android `LinearWavyProgressIndicator`, iOS `ProgressView(value:)`) with "x,x GB de 2,6 GB", a "keep the app open" hint and *Cancel*; verifying/loading indicator; errors with *Retry* (if the model does not load, *Retry* opens the same file again, and deleting it is the second option); cellular consent dialog (§2.1 rule 4).
+1. **Download** — shown whenever no valid model file exists; skipped entirely when it does. Spanish copy: the app needs to download a language model once (2.5 GB), then works without internet; Wi-Fi recommended; ~2.7 GB free; "Descargado de Hugging Face". Primary button to download (or resume, with bytes so far); while downloading a progress bar (Android `LinearWavyProgressIndicator`, iOS `ProgressView(value:)`) with "x,x GB de 2,5 GB", a "keep the app open" hint and *Cancel*; verifying/loading indicator; errors with *Retry* (if the model does not load, *Retry* opens the same file again, and deleting it is the second option); cellular consent dialog (§2.1 rule 4).
 2. **Choose language** — shown only when no coworker language has ever been chosen:
    - Title: "¿Qué idioma habla tu compañero?"
    - Big primary button: **"🎤 Que hable él"** → detection flow (§8.3).
@@ -612,7 +625,7 @@ Acceptance criteria:
 4. On the user's Android phone, in airplane mode: the user and a coworker complete a 10-turn spoken conversation using only the two big buttons.
 5. Audio and conversation text are never written to persistent storage; network code is limited to the single downloader file per platform; Android permissions are exactly `INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO` (§10).
 6. The "Simplicity first" rules (§0) hold: one module/target, one state holder, one downloader file, no DI, no navigation library.
-7. README explains: first use needs internet once for a 2.6 GB download, then the app is fully offline; source, licence and SHA-256 of the model; 8 GB RAM recommendation; voices to install; build steps.
+7. README explains: first use needs internet once for a 2.5 GB download, then the app is fully offline; source, licence and SHA-256 of the model; 8 GB RAM recommendation; voices to install; build steps.
 
 ## 12. Milestones
 
@@ -631,18 +644,18 @@ Done: the text translator base (Android A1–A5, iOS I1–I3, README D1; see the
 - **No offline voices** for several languages (§9¹). Mitigation: the large-text "Mostrar" fallback. Coworkers who can't read would then be unreachable → W5 must check; Punjabi-Pakistan already falls back to the Urdu voice (§7.2).
 - **Noise on site** may hurt recognition and the trimming of silence, but not when a recording ends (hold to talk); holding the phone closer is the documented tip. Platform noise suppression (`NoiseSuppressor`, iOS voice processing on the input node) may help — try in W5 before adding anything else.
 - **Latency on CPU** (the fallback) might feel slow for a conversation.
-- **Size and RAM:** 2.6 GB on disk, ~1.7 GB peak on Android CPU plus the audio encoder; 8 GB RAM recommended. Mid/low-end phones may be slow or get killed. The user's phone RAM is unknown.
+- **Size and RAM:** 2.5 GB on disk, ~1.7 GB peak on Android CPU plus the audio encoder; 8 GB RAM recommended. Mid/low-end phones may be slow or get killed. The user's phone RAM is unknown.
 - **Urdu/Hindi confusion** in detection (§8.3 step 6).
 - **TTS reading the Spanish translation**: Gemma may output numbers, measurements or abbreviations ("3x4 m"); acceptable for now, revisit in W5.
 - **Hugging Face availability / link stability:** the pinned `resolve/<commit>/` URL survives re-uploads, but not deletion of the repo/commit, gating, or HF URL changes; then first-run downloads fail (installed apps keep working). Mitigation: clear "server unavailable" error; ship an update with a new URL if needed. Never cache the signed CDN URL (§2.1).
 - **Rate limits:** anonymous HF downloads are rate-limited per IP; HTTP 429 → clear message + Retry. No automatic retry loops.
-- **Storage and data cost:** ~2.8 GB free needed, 2.6 GB kept; explicit cellular confirmation.
+- **Storage and data cost:** ~2.7 GB free needed, 2.5 GB kept; explicit cellular confirmation.
 - **Interrupted downloads:** handled by resume; foreground-only means the user must keep the app open. Next step if unacceptable: Android foreground service / iOS background `URLSession` (owner's decision).
 - **iOS LiteRT-LM Swift is Early Preview**; API churn risk. Pin versions.
 - **GPU on Android is only as good as the phone's driver.** Known reports: random text on some GPUs (caught by the self-test) and a crash after about 40 turns on a Galaxy S24 Ultra with an old LiteRT-LM (0.12, [#4955](https://github.com/google-ai-edge/LiteRT-LM/issues/4955); open, not confirmed on 0.21.0; not caught). Check on the workers' phones before relying on it.
 - **Material3 1.5.0-beta02** is a beta; Expressive APIs may change.
 - **Licence:** Apache-2.0, not gated. The README and an "About" line credit Gemma (Google). The model is never committed to this repo.
-- **Distribution:** store builds are small; listings must disclose the 2.6 GB first-run download. Play for On-Device AI packs and Apple Background Assets are out of scope.
+- **Distribution:** store builds are small; listings must disclose the 2.5 GB first-run download. Play for On-Device AI packs and Apple Background Assets are out of scope.
 - **Open questions for the owner:** app icon; the user's phone model (RAM, Android version ≥ 8.0); whether to keep the coworker's original transcript visible in bubbles (default: yes, small); whether "Habla él" should auto-arm after the user's turn in a quiet place (default: no).
 
 ## 14. References
@@ -650,7 +663,7 @@ Done: the text translator base (Android A1–A5, iOS I1–I3, README D1; see the
 - Android skill: https://github.com/android/skills/blob/main/device-ai/litert/litert-lm/SKILL.md
 - LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM (release v0.21.0) · https://ai.google.dev/edge/litert-lm
 - Kotlin guide (incl. multimodality, `audioBackend`, `Content.AudioBytes/AudioFile`): https://ai.google.dev/edge/litert-lm/android · Swift guide (`audioBackend`, `Content.audioFile`): https://ai.google.dev/edge/litert-lm/swift
-- Model: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm (download pinned to commit `6e5c4f1e395deb959c494953478fa5cec4b8008f`) · base card (sections "Audio" and "Audio and Video Length"): https://huggingface.co/google/gemma-4-E2B-it · https://ai.google.dev/gemma/docs/capabilities/audio · LiteRT-LM Gemma 4 page: https://ai.google.dev/edge/litert-lm/models/gemma-4
+- Model: https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm (download pinned to commit `ee5aff3ceb300961612fa38b314dd4ff8dfabea0`) · base card (sections "Audio" and "Audio and Video Length"): https://huggingface.co/google/gemma-4-E2B-it · https://ai.google.dev/gemma/docs/capabilities/audio · LiteRT-LM Gemma 4 page: https://ai.google.dev/edge/litert-lm/models/gemma-4
 - Android `TextToSpeech` / `Voice`: https://developer.android.com/reference/android/speech/tts/TextToSpeech · https://developer.android.com/reference/android/speech/tts/Voice
 - Android `AudioRecord`: https://developer.android.com/reference/android/media/AudioRecord
 - iOS `AVSpeechSynthesizer`, `AVAudioEngine`, `AVAudioSession`: https://developer.apple.com/documentation/avfaudio

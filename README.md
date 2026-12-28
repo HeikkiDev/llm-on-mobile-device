@@ -7,7 +7,7 @@
 A minimalist **on-device voice translator** for Android and iOS, for two people talking face to face. It runs **Gemma 4 E2B** locally with [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) (GPU with automatic CPU fallback, thinking off).
 
 - Two big buttons ("Hablo yo" / "Habla él"): speak, and the phone translates and reads the translation aloud. Speech recognition and translation run on the phone with Gemma 4 E2B's audio encoder; the other person's language is detected automatically and remembered between uses. The UI is in Spanish, or in English when the phone is set to English.
-- Internet is used **once**, on first launch, to download the model (~2.6 GB) from Hugging Face. After that the app is fully offline (works in airplane mode).
+- Internet is used **once**, on first launch, to download the model (~2.5 GB) from Hugging Face. After that the app is fully offline (works in airplane mode).
 - No analytics, telemetry or any other network call. Audio is processed on the phone and never written to disk.
 - Extra permission: microphone (Android `RECORD_AUDIO`, iOS `NSMicrophoneUsageDescription`), asked on the first mic press.
 - Install the Spanish voice (and the other person's, e.g. Urdu) once, on Wi-Fi: Android *Settings → Accessibility → Text-to-speech output → Speech Services by Google → Install voice data*; iOS *Settings → Accessibility → Spoken Content → Voices*. On Android the app's **Instalar** button opens the same screen (Google's engine is used whenever it is installed, even if the phone's default engine is another). Google offers **Urdu (Pakistan)** (~61 MB) and **Sindhi (India)**, which also reads Arabic-script Sindhi; there is no Pashto or Pakistani Punjabi voice, so Pakistani Punjabi is read by the Urdu voice (same script, Urdu accent). iOS has no Urdu voice: on iPhone, Urdu is spoken by the Hindi voice, from a second translation made only for it, while the screen shows the Urdu text. Languages without an offline voice are shown in large text instead.
@@ -21,7 +21,7 @@ A minimalist **on-device voice translator** for Android and iOS, for two people 
 | Android | `android/` | Kotlin, Jetpack Compose, Material 3 Expressive | `compileSdk`/`targetSdk` 37 (Android 17), `minSdk` 26, JDK 17+ |
 | iOS | `ios/` | Swift, SwiftUI, Liquid Glass | iOS 27, Xcode 27 |
 
-**Devices:** 8 GB RAM recommended; ~2.8 GB free storage for the first download.
+**Devices:** 8 GB RAM recommended; ~2.7 GB free storage for the first download.
 
 ### iPhone Duo
 
@@ -38,22 +38,24 @@ To try it: Xcode 27.1 → iPhone Duo simulator (iOS 27.1). In Xcode 27 the Simul
 
 | | |
 |---|---|
-| Model | [`litert-community/gemma-4-E2B-it-litert-lm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) → `gemma-4-E2B-it.litertlm` |
-| Size | 2,588,147,712 bytes |
-| SHA-256 | `181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c` |
+| Model | [`litert-community/gemma-4-E2B-it-litert-lm`](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) → `gemma-4-E2B-it.litertlm`, revision of 2026-12-14 (`ee5aff3`) |
+| Size | 2,481,831,936 bytes |
+| SHA-256 | `3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415` |
 | Licence | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) (not gated). Gemma is provided by Google. |
 
 The model is downloaded by the app at runtime and is **never** committed to this repo or bundled in the apps.
 
 ## First run
 
-1. Open the app. It shows a download screen (2.6 GB, Wi-Fi recommended, ~2.8 GB free space needed).
+1. Open the app. It shows a download screen (2.5 GB, Wi-Fi recommended, ~2.7 GB free space needed).
 2. Tap **Download** and keep the app open. On mobile data it asks first. Cancelled or interrupted downloads resume where they stopped.
 3. The file is checked (size and SHA-256), loaded, and the translator appears. Later launches go straight to the translator, fully offline.
 
+If an app update changes the model, the old file is deleted and the app shows the download screen once more: update on Wi-Fi, because it can't translate until the new model is downloaded.
+
 The only network request the apps ever make is that download (`ModelDownloader.kt` / `ModelDownloader.swift`). Your text and audio are never sent anywhere and are not stored: the conversation lives in memory, and only the languages you used are remembered. If the last sentence could not be translated, its audio or text is kept in memory for **Retry** until the next sentence or **New**.
 
-If the model fails to load, tap **Retry** first: it opens the same file again, offline. Deleting it means downloading 2.6 GB again.
+If the model fails to load, tap **Retry** first: it opens the same file again, offline. Deleting it means downloading 2.5 GB again.
 
 ## Build and run
 
@@ -101,7 +103,7 @@ The app starts speaking when the turn ends; the time the system voice takes to s
 
 ## Known limits
 
-- **Big first download:** 2.6 GB from Hugging Face, foreground only (keep the app open). If Hugging Face removes or gates the file, new installs can't download it; installed apps keep working.
+- **Big first download:** 2.5 GB from Hugging Face, foreground only (keep the app open). If Hugging Face removes or gates the file, new installs can't download it; installed apps keep working.
 - **Memory:** 8 GB RAM recommended; on smaller phones translation can be slow or the app may be closed by the system. A warning is shown.
 - **GPU or CPU:** the apps try the GPU when they load the model and switch to the CPU by themselves if it is missing, fails or gives a wrong answer to a short test. The CPU is slower. After two failed attempts the GPU is not tried again until the app is updated.
 - **Numbers on the Pixel 10a:** its GPU is reported to change digits with this model and older LiteRT-LM versions. Not checked yet on 0.21.0 ([SPEC.md](SPEC.md) §4.3).

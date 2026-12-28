@@ -137,7 +137,7 @@ private sealed interface Request {
 private class Runaway : Exception()
 
 class TranslatorViewModel(app: Application) : AndroidViewModel(app) {
-    private val downloader = ModelDownloader(app.filesDir)
+    private val downloader = ModelDownloader(app.filesDir, app.cacheDir)
 
     // Single owner of the Engine (litert-lm skill): every engine call runs on this one thread.
     private val executor = Executors.newSingleThreadExecutor()

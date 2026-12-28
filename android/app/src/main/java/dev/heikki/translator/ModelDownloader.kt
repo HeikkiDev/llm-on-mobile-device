@@ -18,10 +18,11 @@ import java.security.MessageDigest
 import java.util.Locale
 
 // The only model this app uses (SPEC.md §2.1). Change these together, never one alone.
-const val MODEL_FILE = "gemma-4-E2B-it.litertlm"
-const val MODEL_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm"
-const val MODEL_SIZE_BYTES = 2_588_147_712L
-const val MODEL_SHA256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
+// The local name carries the revision, so files of another version are never taken for this one.
+const val MODEL_FILE = "gemma-4-E2B-it-ee5aff3.litertlm"
+const val MODEL_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/ee5aff3ceb300961612fa38b314dd4ff8dfabea0/gemma-4-E2B-it.litertlm"
+const val MODEL_SIZE_BYTES = 2_481_831_936L
+const val MODEL_SHA256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
 const val VERIFY_SHA256 = true
 
 private const val FREE_SPACE_MARGIN_BYTES = 200_000_000L
@@ -96,10 +97,20 @@ fun networkKind(context: Context): NetworkKind {
     }
 }
 
+/** Model, `.part` or engine cache of another model version. */
+fun isOldModelFile(name: String): Boolean = ".litertlm" in name && !name.startsWith(MODEL_FILE)
+
 /** Resumable one-time download of the model into [dir] (app `filesDir`). Holds no UI state. */
-class ModelDownloader(dir: File) {
+class ModelDownloader(dir: File, cacheDir: File) {
     val modelFile = File(dir, MODEL_FILE)
     private val partFile = File(dir, "$MODEL_FILE.part")
+
+    init {
+        // After an update that changes the model: free the old one's space (~3.5 GB) before the new download.
+        for (folder in listOf(dir, cacheDir)) {
+            folder.listFiles { file -> isOldModelFile(file.name) }?.forEach { it.delete() }
+        }
+    }
 
     fun isModelValid(): Boolean = modelFile.length() == MODEL_SIZE_BYTES
 
