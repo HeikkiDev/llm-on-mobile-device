@@ -1,4 +1,4 @@
-# Model files (never commit; ~2.6 GB)
+# Model files (never commit; ~2.5 GB)
 *.litertlm
 *.part
 *.task

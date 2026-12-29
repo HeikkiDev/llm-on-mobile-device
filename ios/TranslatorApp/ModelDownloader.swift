@@ -4,10 +4,11 @@ import Synchronization
 
 // The only model this app uses (SPEC.md §2.1). Change these together, never one alone.
 enum Model {
-    static let file = "gemma-4-E2B-it.litertlm"
-    static let url = URL(string: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/6e5c4f1e395deb959c494953478fa5cec4b8008f/gemma-4-E2B-it.litertlm")!
-    static let sizeBytes: Int64 = 2_588_147_712
-    static let sha256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
+    /// The local name carries the revision, so files of another version are never taken for this one.
+    static let file = "gemma-4-E2B-it-ee5aff3.litertlm"
+    static let url = URL(string: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/ee5aff3ceb300961612fa38b314dd4ff8dfabea0/gemma-4-E2B-it.litertlm")!
+    static let sizeBytes: Int64 = 2_481_831_936
+    static let sha256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
     static let verifySHA256 = true
 }
 
@@ -61,6 +62,32 @@ func formatGB(_ bytes: Int64) -> String {
     String(format: "%.1f GB", locale: Locale(identifier: "en_US_POSIX"), Double(bytes) / 1e9)
 }
 
+/// Model, `.part`, resume data or engine cache of another model version.
+func isOldModelFile(_ name: String) -> Bool {
+    // "model.resume": the resume data's name before file names carried the revision.
+    name == "model.resume" || (name.contains(".litertlm") && !name.hasPrefix(Model.file))
+}
+
+/// What URLSession leaves in `tmp` for a paused download.
+func isPausedDownloadFile(_ name: String) -> Bool {
+    name.hasPrefix("CFNetworkDownload_") && name.hasSuffix(".tmp")
+}
+
+/// After an update that changes the model: frees the old one's space (~3.5 GB) before the new download.
+func deleteLeftovers(support: URL, caches: URL, tmp: URL) {
+    let fm = FileManager.default
+    func delete(in folder: URL, where isLeftover: (String) -> Bool) {
+        let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where isLeftover(file.lastPathComponent) { try? fm.removeItem(at: file) }
+    }
+    delete(in: support, where: isOldModelFile)
+    delete(in: caches, where: isOldModelFile)
+    // Without its resume data nothing can continue a paused download.
+    if !fm.fileExists(atPath: caches.appending(path: Model.file + ".resume").path) {
+        delete(in: tmp, where: isPausedDownloadFile)
+    }
+}
+
 /// URLSession resume data plus the byte count it covers (the data itself is opaque).
 private struct SavedResume: Codable {
     let bytes: Int64
@@ -89,7 +116,9 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
         try? fm.createDirectory(at: support, withIntermediateDirectories: true)
         modelURL = support.appending(path: Model.file)
         partURL = support.appending(path: Model.file + ".part")
-        resumeURL = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "model.resume")
+        let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        resumeURL = caches.appending(path: Model.file + ".resume")
+        deleteLeftovers(support: support, caches: caches, tmp: fm.temporaryDirectory)
     }
 
     func isModelValid() -> Bool {

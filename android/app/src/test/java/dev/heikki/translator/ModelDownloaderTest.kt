@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -47,12 +48,42 @@ class ModelDownloaderTest {
 
     @Test
     fun modelIsValidOnlyWithTheExactSize() {
-        val downloader = ModelDownloader(tmp.root)
+        val downloader = ModelDownloader(tmp.root, tmp.newFolder())
         assertFalse(downloader.isModelValid())
         RandomAccessFile(downloader.modelFile, "rw").use { it.setLength(1024) }
         assertFalse(downloader.isModelValid())
         RandomAccessFile(downloader.modelFile, "rw").use { it.setLength(MODEL_SIZE_BYTES) } // sparse, no disk cost
         assertTrue(downloader.isModelValid())
+    }
+
+    @Test
+    fun localNameCarriesThePinnedRevision() {
+        val revision = MODEL_URL.substringAfter("/resolve/").substringBefore("/")
+        assertEquals("gemma-4-E2B-it-${revision.take(7)}.litertlm", MODEL_FILE)
+    }
+
+    @Test
+    fun filesOfAnotherModelVersionAreDeleted() {
+        val files = tmp.newFolder("files")
+        val cache = tmp.newFolder("cache")
+        val old = listOf(
+            File(files, "gemma-4-E2B-it.litertlm"),
+            File(files, "gemma-4-E2B-it.litertlm.part"),
+            File(cache, "gemma-4-E2B-it.litertlm_1794435144_2588147712.xnnpack_cache"),
+        )
+        val kept = listOf(
+            File(files, MODEL_FILE),
+            File(files, "$MODEL_FILE.part"),
+            File(files, "other"),
+            File(cache, "${MODEL_FILE}_1798482370_2481831936.xnnpack_cache"),
+        )
+        (old + kept).forEach { it.writeText("x") }
+
+        val downloader = ModelDownloader(files, cache)
+
+        assertEquals(emptyList<File>(), old.filter { it.exists() })
+        assertEquals(kept, kept.filter { it.exists() })
+        assertEquals(1L, downloader.partialBytes())
     }
 
     private fun copyFailure(input: InputStream, output: OutputStream): Int? =

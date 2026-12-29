@@ -49,12 +49,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 APP_ID = "dev.heikki.translator"
 ANDROID_ACTIVITY = f"{APP_ID}/dev.heikki.translator.MainActivity"
-MODEL_FILE = "gemma-4-E2B-it.litertlm"
+MODEL_FILE = "gemma-4-E2B-it-ee5aff3.litertlm"
 PART_FILE = MODEL_FILE + ".part"
 HIDDEN_FILE = MODEL_FILE + ".uicheck-hidden"
-MODEL_SIZE_BYTES = 2_588_147_712
+MODEL_SIZE_BYTES = 2_481_831_936
 FREE_SPACE_NEEDED = MODEL_SIZE_BYTES + 200_000_000  # requiredFreeBytes(0) on both platforms
-CONTINUE_FULL = r"Continuar \(2\.6 GB de 2\.6 GB\)"
+CONTINUE_FULL = r"Continuar \(2\.5 GB de 2\.5 GB\)"
 ADB = os.path.expanduser(os.environ.get("ADB", "~/Library/Android/sdk/platform-tools/adb"))
 STUDIO_JDK = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
@@ -535,8 +535,8 @@ def scenario_kill_verifying(r):
     with model_moved(r, s, PART_FILE) as original:
         d.relaunch()
         button = r.find(CONTINUE_FULL, 30)
-        r.check(s, "offers-continue", bool(button), "complete .part offered as Continuar (2.6 GB de 2.6 GB)"
-                if button else "Continuar (2.6 GB de 2.6 GB) not shown within 30 s")
+        r.check(s, "offers-continue", bool(button), "complete .part offered as Continuar (2.5 GB de 2.5 GB)"
+                if button else "Continuar (2.5 GB de 2.5 GB) not shown within 30 s")
         # Verification takes ~1 s on a fast Mac: tap, screenshot only (no UI tree), kill.
         d.tap(button)
         time.sleep(0.2)
@@ -552,8 +552,8 @@ def scenario_kill_verifying(r):
         with d.offline() as proof:
             d.relaunch()
             button = r.find(CONTINUE_FULL, 30)
-            r.check(s, "relaunch-offers-continue", bool(button), "still Continuar (2.6 GB de 2.6 GB)" if button
-                    else "Continuar (2.6 GB de 2.6 GB) not shown after relaunch")
+            r.check(s, "relaunch-offers-continue", bool(button), "still Continuar (2.5 GB de 2.5 GB)" if button
+                    else "Continuar (2.5 GB de 2.5 GB) not shown after relaunch")
             d.tap(button)
             deadline = time.monotonic() + LOAD_TIMEOUT_S
             state, downloading_since = None, None
