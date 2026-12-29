@@ -68,6 +68,26 @@ func isOldModelFile(_ name: String) -> Bool {
     name == "model.resume" || (name.contains(".litertlm") && !name.hasPrefix(Model.file))
 }
 
+/// What URLSession leaves in `tmp` for a paused download.
+func isPausedDownloadFile(_ name: String) -> Bool {
+    name.hasPrefix("CFNetworkDownload_") && name.hasSuffix(".tmp")
+}
+
+/// After an update that changes the model: frees the old one's space (~3.5 GB) before the new download.
+func deleteLeftovers(support: URL, caches: URL, tmp: URL) {
+    let fm = FileManager.default
+    func delete(in folder: URL, where isLeftover: (String) -> Bool) {
+        let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where isLeftover(file.lastPathComponent) { try? fm.removeItem(at: file) }
+    }
+    delete(in: support, where: isOldModelFile)
+    delete(in: caches, where: isOldModelFile)
+    // Without its resume data nothing can continue a paused download.
+    if !fm.fileExists(atPath: caches.appending(path: Model.file + ".resume").path) {
+        delete(in: tmp, where: isPausedDownloadFile)
+    }
+}
+
 /// URLSession resume data plus the byte count it covers (the data itself is opaque).
 private struct SavedResume: Codable {
     let bytes: Int64
@@ -98,17 +118,7 @@ final class ModelDownloader: NSObject, URLSessionDownloadDelegate, Sendable {
         partURL = support.appending(path: Model.file + ".part")
         let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         resumeURL = caches.appending(path: Model.file + ".resume")
-        // After an update that changes the model: free the old one's space (~3.5 GB) before the new download.
-        func files(in folder: URL) -> [URL] {
-            (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        }
-        for file in files(in: support) + files(in: caches) where isOldModelFile(file.lastPathComponent) {
-            try? fm.removeItem(at: file)
-        }
-        // URLSession keeps a paused download in tmp; without its resume data nothing can continue it.
-        if !fm.fileExists(atPath: resumeURL.path) {
-            for file in files(in: fm.temporaryDirectory) { try? fm.removeItem(at: file) }
-        }
+        deleteLeftovers(support: support, caches: caches, tmp: fm.temporaryDirectory)
     }
 
     func isModelValid() -> Bool {

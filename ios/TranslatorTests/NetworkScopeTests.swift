@@ -26,7 +26,8 @@ struct NetworkScopeTests {
     }
 
     @Test func noOtherNetworkingOrAnalytics() {
-        #expect(files(containing: #"import Network\b|NWConnection|NWPathMonitor|CFNetwork|Firebase|Analytics"#).isEmpty)
+        // CFNetworkDownload_*.tmp is the name of URLSession's temporary files, which the launch cleanup deletes.
+        #expect(files(containing: #"import Network\b|NWConnection|NWPathMonitor|CFNetwork(?!Download_)|Firebase|Analytics"#).isEmpty)
     }
 
     @Test func onlyUrlIsTheModelUrl() {
